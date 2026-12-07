@@ -143,4 +143,4 @@ Pe două telefoane (după Milestone 6 sau cu un build de test): același checkli
 - Dacă host-ul pierde conexiunea, jocul se termină pentru toți (nu există migrare a host-ului).
 - Starea plăcilor de pe dispozitivele clienților e doar afișată; dacă host-ul are lag, podul la tine se deschide puțin mai târziu.
 - Maxim 4 jucători și 32 de plăci pe nivel.
-- Platformele mobile (MVP punctul 12) încă nu sunt făcute.
+- Platformele mobile (MVP punctul 12) vin în Milestone 6.
