@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using TimberHaven.Economy;
 using TimberHaven.Items;
+using TimberHaven.Save;
 using UnityEngine;
 
 namespace TimberHaven.Player
@@ -10,7 +11,7 @@ namespace TimberHaven.Player
     /// The pile of goods on the stickman's back. Its size limit comes from the Backpack upgrade.
     /// Items are added on top and sold from the top.
     /// </summary>
-    public sealed class CarryStack : MonoBehaviour
+    public sealed class CarryStack : MonoBehaviour, ISaveParticipant
     {
         [SerializeField] private Transform anchor;
         [SerializeField, Min(0.01f)] private float itemHeight = 0.3f;
@@ -36,12 +37,12 @@ namespace TimberHaven.Player
         {
             var gm = GameManager.Instance;
             if (gm == null) return;
-            gm.RegisterCarriedSource(Snapshot);
-            if (ItemPool.Instance == null) return;
-            foreach (var type in gm.SavedCarried)
+            gm.Register(this);
+            if (ItemPool.Instance == null || gm.Loaded == null) return;
+            foreach (var t in gm.Loaded.carried)
             {
                 if (IsFull) break;
-                var item = ItemPool.Instance.Get(type);
+                var item = ItemPool.Instance.Get((ResourceType)t);
                 item.Snap(anchor, SlotPosition(_items.Count));
                 _items.Add(item);
             }
@@ -62,6 +63,45 @@ namespace TimberHaven.Player
             return true;
         }
 
+        /// <summary>Takes an item that already exists (for example from a pile) onto the back.</summary>
+        public bool TryAddExisting(StackItem item)
+        {
+            if (item == null || IsFull) return false;
+            item.FlyTo(anchor, SlotPosition(_items.Count), 0.3f, 0.8f);
+            _items.Add(item);
+            Changed?.Invoke();
+            GameManager.Instance?.MarkDirty();
+            return true;
+        }
+
+        /// <summary>True when at least one item of <paramref name="type"/> is carried.</summary>
+        public bool Contains(ResourceType type)
+        {
+            for (int i = 0; i < _items.Count; i++)
+                if (_items[i].Type == type) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Removes the highest item of one type, wherever it is in the pile; the items above drop down.
+        /// The caller owns it afterwards.
+        /// </summary>
+        public bool TryTakeTopOf(ResourceType type, out StackItem item)
+        {
+            item = null;
+            for (int i = _items.Count - 1; i >= 0; i--)
+            {
+                if (_items[i].Type != type) continue;
+                item = _items[i];
+                _items.RemoveAt(i);
+                for (int j = i; j < _items.Count; j++) _items[j].Retarget(SlotPosition(j));
+                Changed?.Invoke();
+                GameManager.Instance?.MarkDirty();
+                return true;
+            }
+            return false;
+        }
+
         /// <summary>Removes the top item. The caller owns it afterwards and must release it to the pool.</summary>
         public bool TryTakeTop(out StackItem item)
         {
@@ -74,11 +114,15 @@ namespace TimberHaven.Player
             return true;
         }
 
-        private List<int> Snapshot()
+        public void WriteTo(SaveData data)
         {
-            var list = new List<int>(_items.Count);
-            foreach (var i in _items) list.Add((int)i.Type);
-            return list;
+            data.carried.Clear();
+            foreach (var i in _items) data.carried.Add((int)i.Type);
+        }
+
+        private void OnDestroy()
+        {
+            if (GameManager.Instance) GameManager.Instance.Unregister(this);
         }
 
         private Vector3 SlotPosition(int index) => new Vector3(0f, index * itemHeight, 0f);

@@ -60,8 +60,7 @@ namespace TimberHaven.World
             if (gm.Upgrades.IsMaxed(_def)) return;
 
             int cost = _def.CostForLevel(gm.Upgrades.GetLevel(upgradeId));
-            int chunk = Mathf.Max(1, Mathf.CeilToInt(cost / (float)chunksPerLevel));
-            int amount = Mathf.Min(chunk, gm.Upgrades.Remaining(_def), gm.Wallet.Coins);
+            int amount = ChunkPayment.Amount(cost, gm.Upgrades.Remaining(_def), gm.Wallet.Coins, chunksPerLevel);
             if (amount > 0 && gm.Wallet.TrySpend(amount)) gm.Upgrades.Contribute(_def, amount);
             _next = Time.time + payInterval;
         }

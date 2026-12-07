@@ -10,7 +10,7 @@
 | Items | `Scripts/Items/` (`StackItem` flight animation, `ItemPool`) |
 | World | `Scripts/World/` (`ResourceNode`, `SellZone`, `UpgradePad`, `PlayerZone`) |
 | Camera, HUD | `Scripts/CameraRig/CameraFollow.cs`, `Scripts/UI/` |
-| Scene builder | `Editor/Milestone1Builder.cs` (menu **Timber Haven > Milestone 1 > Build Camp Scene**) |
+| Scene builder | `Editor/CampBuilder.cs` (menu **Timber Haven > Build Camp Scene**; was `Milestone1Builder` before Milestone 2) |
 | Tests | `Tests/EditMode/` (wallet, upgrade costs and payments, save round-trip) |
 
 All folders are under `Assets/TimberHaven/`.
@@ -35,7 +35,7 @@ All prices and values can be changed in `Assets/TimberHaven/Generated/GameBalanc
 2. Create the project in the repository's `TimberHaven/` folder (project name `TimberHaven`, location = the repo folder), or create it anywhere and copy `TimberHaven/Assets/TimberHaven` into its `Assets` folder. Echo Run lives at the repository root and is a separate Unity project; don't open the root for Timber Haven.
 3. Open the project. If Unity asks to enable the new Input System backends, click **Yes** (the template already uses it).
 4. **Window > TextMeshPro > Import TMP Essential Resources** > Import.
-5. Menu **Timber Haven > Milestone 1 > Build Camp Scene**. It creates `Assets/TimberHaven/Scenes/Camp.unity`, the materials and the balance asset, and adds the scene to Build Settings.
+5. Menu **Timber Haven > Build Camp Scene**. It creates `Assets/TimberHaven/Scenes/Camp.unity`, the materials and the balance asset, and adds the scene to Build Settings.
 6. Press Play. In the Editor, move with WASD or arrow keys, or drag with the mouse to use the joystick.
 
 To start over: the red **Reset save** button in Play mode (shown only in the Editor and development builds), or **Timber Haven > Reset Save Data**.
@@ -45,7 +45,7 @@ To start over: the red **Reset save** button in Play mode (shown only in the Edi
 - [ ] The scene builds with no errors in the Console.
 - [ ] WASD and mouse-drag joystick both move the stickman; he turns to face where he walks.
 - [ ] Standing next to a tree: it shakes, logs fly onto the back pile, the tree shrinks to a stump after 4 logs and grows back.
-- [ ] Rocks give stones, slower than trees.
+- [ ] Rocks give stones, slower than trees. (Since Milestone 2 rocks are in the Stone Quarry, which you buy first.)
 - [ ] The pile leans when walking and the HUD shows `count/capacity`, then `FULL` at 8.
 - [ ] On the SELL pad items fly to the counter and coins go up (wood +2, stone +5).
 - [ ] On an upgrade pad the yellow bar fills and coins go down; walking straight across does not spend coins.

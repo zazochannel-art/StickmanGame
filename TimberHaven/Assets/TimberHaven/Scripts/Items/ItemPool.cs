@@ -10,6 +10,7 @@ namespace TimberHaven.Items
 
         [SerializeField] private StackItem woodTemplate;
         [SerializeField] private StackItem stoneTemplate;
+        [SerializeField] private StackItem plankTemplate;
 
         private readonly Dictionary<ResourceType, Stack<StackItem>> _free = new Dictionary<ResourceType, Stack<StackItem>>();
 
@@ -18,6 +19,7 @@ namespace TimberHaven.Items
             Instance = this;
             if (woodTemplate) woodTemplate.gameObject.SetActive(false);
             if (stoneTemplate) stoneTemplate.gameObject.SetActive(false);
+            if (plankTemplate) plankTemplate.gameObject.SetActive(false);
         }
 
         private void OnDestroy()
@@ -53,6 +55,14 @@ namespace TimberHaven.Items
             stack.Push(item);
         }
 
-        private StackItem TemplateFor(ResourceType type) => type == ResourceType.Stone ? stoneTemplate : woodTemplate;
+        private StackItem TemplateFor(ResourceType type)
+        {
+            switch (type)
+            {
+                case ResourceType.Stone: return stoneTemplate;
+                case ResourceType.Plank: return plankTemplate;
+                default: return woodTemplate;
+            }
+        }
     }
 }

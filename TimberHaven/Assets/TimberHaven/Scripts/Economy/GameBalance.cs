@@ -10,9 +10,18 @@ namespace TimberHaven.Economy
         [Header("Sell prices (coins per item)")]
         [Min(0)] public int woodPrice = 2;
         [Min(0)] public int stonePrice = 5;
+        [Min(0)] public int plankPrice = 6;
 
         [Header("Upgrades")]
         public List<UpgradeDefinition> upgrades = CreateDefaultUpgrades();
+
+        [Header("Areas and buildings bought once")]
+        public List<UnlockDefinition> unlocks = CreateDefaultUnlocks();
+
+        [Header("Sawmill")]
+        [Min(0.05f)] public float sawmillSecondsPerPlank = 1.2f;
+        [Min(1)] public int sawmillMaxInput = 30;
+        [Min(1)] public int sawmillMaxOutput = 30;
 
         public int PriceOf(ResourceType type)
         {
@@ -20,6 +29,7 @@ namespace TimberHaven.Economy
             {
                 case ResourceType.Wood: return woodPrice;
                 case ResourceType.Stone: return stonePrice;
+                case ResourceType.Plank: return plankPrice;
                 default: return 0;
             }
         }
@@ -30,6 +40,24 @@ namespace TimberHaven.Economy
             foreach (var u in upgrades)
                 if (u != null && u.id == id) return u;
             return null;
+        }
+
+        public UnlockDefinition FindUnlock(string id)
+        {
+            if (unlocks == null) return null;
+            foreach (var u in unlocks)
+                if (u != null && u.id == id) return u;
+            return null;
+        }
+
+        public static List<UnlockDefinition> CreateDefaultUnlocks()
+        {
+            return new List<UnlockDefinition>
+            {
+                new UnlockDefinition { id = UnlockIds.Quarry, displayName = "Stone Quarry", cost = 80 },
+                new UnlockDefinition { id = UnlockIds.Sawmill, displayName = "Sawmill", cost = 120 },
+                new UnlockDefinition { id = UnlockIds.PineGrove, displayName = "Pine Grove", cost = 250 },
+            };
         }
 
         public static List<UpgradeDefinition> CreateDefaultUpgrades()

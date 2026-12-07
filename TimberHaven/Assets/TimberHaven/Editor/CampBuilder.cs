@@ -20,10 +20,11 @@ using UnityEngine.UI;
 namespace TimberHaven.EditorTools
 {
     /// <summary>
-    /// Builds the Milestone 1 camp scene from code: ground, fence, trees, rocks, market, three
-    /// upgrade pads, the stickman, camera, HUD and joystick. Placeholder shapes only; art comes in Milestone 4.
+    /// Builds the camp scene from code: camp with trees, market and upgrade pads; a stone quarry,
+    /// a sawmill and a pine grove bought with coins; the stickman, camera, HUD and joystick.
+    /// Placeholder shapes only; art comes in Milestone 4. Re-run it after updating the code.
     /// </summary>
-    public static class Milestone1Builder
+    public static class CampBuilder
     {
         private const string Root = "Assets/TimberHaven/Generated";
         private const string ScenePath = "Assets/TimberHaven/Scenes/Camp.unity";
@@ -31,7 +32,7 @@ namespace TimberHaven.EditorTools
 
         private static readonly Dictionary<string, Material> s_materials = new Dictionary<string, Material>();
 
-        [MenuItem("Timber Haven/Milestone 1/Build Camp Scene")]
+        [MenuItem("Timber Haven/Build Camp Scene")]
         public static void BuildCampScene()
         {
             if (!CheckTextMeshPro()) return;
@@ -49,10 +50,7 @@ namespace TimberHaven.EditorTools
             var gm = new GameObject("GameManager").AddComponent<GameManager>();
             SetField(gm, "balance", balance);
 
-            BuildGround();
-            BuildFence(12f);
-
-            var pool = BuildItemPool();
+            BuildItemPool();
             var cam = BuildCamera();
             var hud = BuildHud(out var joystick, out var coinText, out var coinPunch, out var stackText);
             var player = BuildPlayer(joystick, cam.transform);
@@ -65,12 +63,70 @@ namespace TimberHaven.EditorTools
             SetField(stackCounter, "stack", player);
             SetField(stackCounter, "text", stackText);
 
-            BuildTrees();
-            BuildRocks();
+            // ---- Ground and fences. Camp: x,z in [-12, 12]. Quarry east of it, Pine Grove north of it.
+            Ground("Meadow", new Vector3(0f, -0.6f, 6f), new Vector3(120f, 1f, 120f), new Color(0.55f, 0.68f, 0.32f));
+            Ground("CampGround", new Vector3(0f, -0.5f, 0f), new Vector3(24f, 1f, 24f), new Color(0.78f, 0.62f, 0.45f));
+            Ground("QuarryGround", new Vector3(20f, -0.52f, 2f), new Vector3(16f, 1f, 16f), new Color(0.62f, 0.58f, 0.54f));
+            Ground("GroveGround", new Vector3(-4f, -0.52f, 19f), new Vector3(16f, 1f, 14f), new Color(0.42f, 0.55f, 0.3f));
+
+            var fences = new GameObject("Fences").transform;
+            // Camp, with an opening east (z 0..4) to the quarry and north (x 0..4) to the grove.
+            FenceLine(fences, new Vector3(-12f, 0f, -12f), new Vector3(12f, 0f, -12f));
+            FenceLine(fences, new Vector3(-12f, 0f, -12f), new Vector3(-12f, 0f, 12f));
+            FenceLine(fences, new Vector3(-12f, 0f, 12f), new Vector3(12f, 0f, 12f), new Vector2(12f, 16f));
+            FenceLine(fences, new Vector3(12f, 0f, -12f), new Vector3(12f, 0f, 12f), new Vector2(12f, 16f));
+            // Quarry.
+            FenceLine(fences, new Vector3(12f, 0f, -6f), new Vector3(28f, 0f, -6f));
+            FenceLine(fences, new Vector3(12f, 0f, 10f), new Vector3(28f, 0f, 10f));
+            FenceLine(fences, new Vector3(28f, 0f, -6f), new Vector3(28f, 0f, 10f));
+            // Pine Grove.
+            FenceLine(fences, new Vector3(-12f, 0f, 12f), new Vector3(-12f, 0f, 26f));
+            FenceLine(fences, new Vector3(4f, 0f, 12f), new Vector3(4f, 0f, 26f));
+            FenceLine(fences, new Vector3(-12f, 0f, 26f), new Vector3(4f, 0f, 26f));
+
+            var eastGate = Gate("QuarryGate", new Vector3(12f, 0f, 2f), true);
+            var northGate = Gate("GroveGate", new Vector3(2f, 0f, 12f), false);
+            var quarrySign = AreaSign("QuarrySign", new Vector3(20f, 0.1f, 2f), cam.transform);
+            var groveSign = AreaSign("GroveSign", new Vector3(-4f, 0.1f, 19f), cam.transform);
+
+            // ---- Camp content (free from the start).
+            var campTrees = new GameObject("CampTrees").transform;
+            int i = 0;
+            for (float x = -9f; x <= -2.9f; x += 3f)
+            for (float z = 2.5f; z <= 8.6f; z += 3f)
+                AutumnTree(campTrees, new Vector3(x + (i % 2) * 0.6f, 0f, z), i++);
+
             BuildMarket(new Vector3(-6f, 0f, -7.5f), player, cam.transform);
             BuildUpgradePad(UpgradeIds.Capacity, new Vector3(2f, 0f, -8.5f), player, cam.transform);
             BuildUpgradePad(UpgradeIds.Speed, new Vector3(5.5f, 0f, -8.5f), player, cam.transform);
             BuildUpgradePad(UpgradeIds.Tool, new Vector3(9f, 0f, -8.5f), player, cam.transform);
+
+            // ---- Things bought with coins. Their content starts inactive.
+            var quarry = new GameObject("QuarryContent").transform;
+            var rockSpots = new[]
+            {
+                new Vector3(16f, 0f, -2f), new Vector3(19.5f, 0f, 5f), new Vector3(23f, 0f, 0f),
+                new Vector3(25f, 0f, 6f), new Vector3(17f, 0f, 6.5f), new Vector3(22.5f, 0f, -3.5f),
+            };
+            foreach (var p in rockSpots) Rock(quarry, p);
+
+            var grove = new GameObject("GroveContent").transform;
+            for (float x = -9.5f; x <= 1.6f; x += 3.6f)
+            for (float z = 15f; z <= 23.1f; z += 3.5f)
+                Pine(grove, new Vector3(x, 0f, z));
+
+            var sawmill = BuildSawmill(new Vector3(5f, 0f, 5f), player, cam.transform);
+
+            BuildUnlockPad(UnlockIds.Quarry, new Vector3(9.8f, 0f, 2f), player, cam.transform,
+                new[] { quarry.gameObject }, new[] { eastGate, quarrySign });
+            BuildUnlockPad(UnlockIds.Sawmill, new Vector3(5f, 0f, 4f), player, cam.transform,
+                new[] { sawmill }, new GameObject[0]);
+            BuildUnlockPad(UnlockIds.PineGrove, new Vector3(2f, 0f, 9.8f), player, cam.transform,
+                new[] { grove.gameObject }, new[] { northGate, groveSign });
+
+            quarry.gameObject.SetActive(false);
+            grove.gameObject.SetActive(false);
+            sawmill.SetActive(false);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuild(ScenePath);
@@ -103,114 +159,233 @@ namespace TimberHaven.EditorTools
             RenderSettings.ambientGroundColor = new Color(0.35f, 0.3f, 0.25f);
         }
 
-        private static void BuildGround()
+        private static void Ground(string name, Vector3 pos, Vector3 size, Color color)
         {
-            var meadow = Prim(PrimitiveType.Cube, "Meadow", null, new Vector3(0f, -0.6f, 0f), new Vector3(90f, 1f, 90f), Mat("Meadow", new Color(0.55f, 0.68f, 0.32f)));
-            meadow.isStatic = true;
-            var camp = Prim(PrimitiveType.Cube, "CampGround", null, new Vector3(0f, -0.5f, 0f), new Vector3(24f, 1f, 24f), Mat("Dirt", new Color(0.78f, 0.62f, 0.45f)));
-            camp.isStatic = true;
+            var g = Prim(PrimitiveType.Cube, name, null, pos, size, Mat(name, color));
+            g.isStatic = true;
         }
 
-        private static void BuildFence(float half)
+        /// <summary>
+        /// A straight fence from a to b (along X or Z). <paramref name="gap"/> (x = from, y = to, measured
+        /// from a) leaves an opening. Each solid part gets one box collider.
+        /// </summary>
+        private static void FenceLine(Transform root, Vector3 a, Vector3 b, Vector2? gap = null)
         {
-            var root = new GameObject("Fence").transform;
             var wood = Mat("FenceWood", new Color(0.72f, 0.45f, 0.24f));
             var dark = Mat("FenceDark", new Color(0.55f, 0.32f, 0.18f));
+            float length = Vector3.Distance(a, b);
+            Vector3 dir = (b - a).normalized;
 
-            for (int side = 0; side < 4; side++)
+            var parts = new List<Vector2>();
+            if (gap.HasValue)
             {
-                bool alongX = side < 2;
-                float sign = side % 2 == 0 ? 1f : -1f;
-                var center = alongX ? new Vector3(0f, 0f, sign * half) : new Vector3(sign * half, 0f, 0f);
+                if (gap.Value.x > 0f) parts.Add(new Vector2(0f, gap.Value.x));
+                if (gap.Value.y < length) parts.Add(new Vector2(gap.Value.y, length));
+            }
+            else parts.Add(new Vector2(0f, length));
 
-                // One invisible wall per side keeps the player inside.
+            foreach (var part in parts)
+            {
+                float len = part.y - part.x;
+                Vector3 mid = a + dir * ((part.x + part.y) * 0.5f);
+                bool alongX = Mathf.Abs(dir.x) > 0.5f;
+
                 var wall = new GameObject("Wall").AddComponent<BoxCollider>();
                 wall.transform.SetParent(root, false);
-                wall.transform.position = center + Vector3.up;
-                wall.size = alongX ? new Vector3(half * 2f + 1f, 2f, 0.5f) : new Vector3(0.5f, 2f, half * 2f + 1f);
+                wall.transform.position = mid + Vector3.up;
+                wall.size = alongX ? new Vector3(len + 0.3f, 2f, 0.5f) : new Vector3(0.5f, 2f, len + 0.3f);
 
-                for (float t = -half; t <= half + 0.01f; t += 0.8f)
+                int posts = Mathf.Max(1, Mathf.RoundToInt(len / 0.8f));
+                for (int p = 0; p <= posts; p++)
                 {
-                    var pos = alongX ? new Vector3(t, 0.6f, center.z) : new Vector3(center.x, 0.6f, t);
-                    var post = Prim(PrimitiveType.Cube, "Post", root, pos, new Vector3(0.28f, 1.2f, 0.28f), wood, false);
-                    post.isStatic = true;
+                    var pos = a + dir * (part.x + len * p / posts) + Vector3.up * 0.6f;
+                    Prim(PrimitiveType.Cube, "Post", root, pos, new Vector3(0.28f, 1.2f, 0.28f), wood, false).isStatic = true;
                 }
-                var rail = Prim(PrimitiveType.Cube, "Rail", root, center + Vector3.up * 0.75f,
-                    alongX ? new Vector3(half * 2f, 0.14f, 0.12f) : new Vector3(0.12f, 0.14f, half * 2f), dark, false);
-                rail.isStatic = true;
+                Prim(PrimitiveType.Cube, "Rail", root, mid + Vector3.up * 0.75f,
+                    alongX ? new Vector3(len, 0.14f, 0.12f) : new Vector3(0.12f, 0.14f, len), dark, false).isStatic = true;
             }
         }
 
-        private static void BuildTrees()
+        /// <summary>A closed gate filling a 4 m opening; removed when the area behind it is bought.</summary>
+        private static GameObject Gate(string name, Vector3 center, bool alongZ)
         {
-            var root = new GameObject("Trees").transform;
-            var trunk = Mat("Trunk", new Color(0.45f, 0.3f, 0.18f));
+            var gate = new GameObject(name);
+            gate.transform.position = center;
+            var col = gate.AddComponent<BoxCollider>();
+            col.center = Vector3.up;
+            col.size = alongZ ? new Vector3(0.5f, 2f, 4f) : new Vector3(4f, 2f, 0.5f);
+
+            var plank = Mat("GatePlank", new Color(0.35f, 0.55f, 0.8f));
+            var frame = Mat("FenceDark", new Color(0.55f, 0.32f, 0.18f));
+            for (int i = 0; i < 6; i++)
+            {
+                float t = -1.75f + i * 0.7f;
+                var local = alongZ ? new Vector3(0f, 0.75f, t) : new Vector3(t, 0.75f, 0f);
+                Prim(PrimitiveType.Cube, "Bar", gate.transform, local, alongZ ? new Vector3(0.15f, 1.5f, 0.5f) : new Vector3(0.5f, 1.5f, 0.15f), plank, false);
+            }
+            Prim(PrimitiveType.Cube, "Beam", gate.transform, new Vector3(0f, 1.2f, 0f), alongZ ? new Vector3(0.2f, 0.18f, 4f) : new Vector3(4f, 0.18f, 0.2f), frame, false);
+            Prim(PrimitiveType.Cube, "Beam", gate.transform, new Vector3(0f, 0.4f, 0f), alongZ ? new Vector3(0.2f, 0.18f, 4f) : new Vector3(4f, 0.18f, 0.2f), frame, false);
+            return gate;
+        }
+
+        private static GameObject AreaSign(string name, Vector3 pos, Transform cam)
+        {
+            var root = new GameObject(name).transform;
+            root.position = pos;
+            var t = Label(root, "LOCKED", Vector3.zero, cam, 9f);
+            t.color = new Color(1f, 1f, 1f, 0.75f);
+            return root.gameObject;
+        }
+
+        private static void AutumnTree(Transform parent, Vector3 pos, int index)
+        {
             var leaves = new[]
             {
                 Mat("LeavesOrange", new Color(0.95f, 0.55f, 0.2f)),
                 Mat("LeavesRed", new Color(0.85f, 0.32f, 0.2f)),
                 Mat("LeavesYellow", new Color(0.97f, 0.78f, 0.3f)),
             };
-
-            int i = 0;
-            for (float x = -9f; x <= -2.9f; x += 3f)
-            for (float z = 2.5f; z <= 8.6f; z += 3f)
-            {
-                var tree = new GameObject("Tree").transform;
-                tree.SetParent(root, false);
-                tree.position = new Vector3(x + (i % 2) * 0.6f, 0f, z);
-
-                var col = tree.gameObject.AddComponent<CapsuleCollider>();
-                col.radius = 0.3f;
-                col.height = 2f;
-                col.center = Vector3.up;
-
-                var visual = new GameObject("Visual").transform;
-                visual.SetParent(tree, false);
-                Prim(PrimitiveType.Cylinder, "Trunk", visual, new Vector3(0f, 0.7f, 0f), new Vector3(0.35f, 0.7f, 0.35f), trunk, false);
-                Prim(PrimitiveType.Sphere, "Crown", visual, new Vector3(0f, 2.1f, 0f), new Vector3(1.7f, 1.6f, 1.7f), leaves[i % leaves.Length], false);
-
-                var node = tree.gameObject.AddComponent<ResourceNode>();
-                SetField(node, "type", ResourceType.Wood);
-                SetField(node, "yield", 4);
-                SetField(node, "hitInterval", 0.45f);
-                SetField(node, "regrowSeconds", 9f);
-                SetField(node, "interactRadius", 1.7f);
-                SetField(node, "visual", visual);
-                i++;
-            }
+            var visual = NodeRoot(parent, "Tree", pos, out var node, 0.3f);
+            Prim(PrimitiveType.Cylinder, "Trunk", visual, new Vector3(0f, 0.7f, 0f), new Vector3(0.35f, 0.7f, 0.35f), Mat("Trunk", new Color(0.45f, 0.3f, 0.18f)), false);
+            Prim(PrimitiveType.Sphere, "Crown", visual, new Vector3(0f, 2.1f, 0f), new Vector3(1.7f, 1.6f, 1.7f), leaves[index % leaves.Length], false);
+            SetNode(node, ResourceType.Wood, 4, 0.45f, 9f, 1.7f, 1.2f);
         }
 
-        private static void BuildRocks()
+        private static void Pine(Transform parent, Vector3 pos)
         {
-            var root = new GameObject("Rocks").transform;
+            var visual = NodeRoot(parent, "Pine", pos, out var node, 0.3f);
+            var green = Mat("PineNeedles", new Color(0.2f, 0.45f, 0.28f));
+            Prim(PrimitiveType.Cylinder, "Trunk", visual, new Vector3(0f, 0.6f, 0f), new Vector3(0.35f, 0.6f, 0.35f), Mat("Trunk", new Color(0.45f, 0.3f, 0.18f)), false);
+            Prim(PrimitiveType.Sphere, "Lower", visual, new Vector3(0f, 1.7f, 0f), new Vector3(1.8f, 1.2f, 1.8f), green, false);
+            Prim(PrimitiveType.Sphere, "Middle", visual, new Vector3(0f, 2.5f, 0f), new Vector3(1.3f, 1.1f, 1.3f), green, false);
+            Prim(PrimitiveType.Sphere, "Top", visual, new Vector3(0f, 3.2f, 0f), new Vector3(0.7f, 0.9f, 0.7f), green, false);
+            // Big pines: more logs per tree, slower to regrow.
+            SetNode(node, ResourceType.Wood, 6, 0.4f, 12f, 1.8f, 1.4f);
+        }
+
+        private static void Rock(Transform parent, Vector3 pos)
+        {
+            var visual = NodeRoot(parent, "Rock", pos, out var node, 0.6f);
             var stone = Mat("Rock", new Color(0.6f, 0.62f, 0.66f));
-            var positions = new[] { new Vector3(5f, 0f, 5f), new Vector3(8.5f, 0f, 4f), new Vector3(6f, 0f, 8.5f), new Vector3(9.5f, 0f, 8f) };
+            Prim(PrimitiveType.Sphere, "Boulder", visual, new Vector3(0f, 0.45f, 0f), new Vector3(1.5f, 1f, 1.3f), stone, false);
+            Prim(PrimitiveType.Sphere, "Chunk", visual, new Vector3(0.55f, 0.25f, -0.35f), new Vector3(0.6f, 0.5f, 0.55f), stone, false);
+            SetNode(node, ResourceType.Stone, 3, 0.65f, 14f, 1.8f, 0.8f);
+        }
 
-            foreach (var p in positions)
-            {
-                var rock = new GameObject("Rock").transform;
-                rock.SetParent(root, false);
-                rock.position = p;
+        private static Transform NodeRoot(Transform parent, string name, Vector3 pos, out ResourceNode node, float colliderRadius)
+        {
+            var root = new GameObject(name).transform;
+            root.SetParent(parent, false);
+            root.position = pos;
+            var col = root.gameObject.AddComponent<CapsuleCollider>();
+            col.radius = colliderRadius;
+            col.height = 2f;
+            col.center = Vector3.up;
+            var visual = new GameObject("Visual").transform;
+            visual.SetParent(root, false);
+            node = root.gameObject.AddComponent<ResourceNode>();
+            SetField(node, "visual", visual);
+            return visual;
+        }
 
-                var col = rock.gameObject.AddComponent<SphereCollider>();
-                col.radius = 0.6f;
-                col.center = Vector3.up * 0.4f;
+        private static void SetNode(ResourceNode node, ResourceType type, int yield, float hitInterval, float regrow, float radius, float dropHeight)
+        {
+            SetField(node, "type", type);
+            SetField(node, "yield", yield);
+            SetField(node, "hitInterval", hitInterval);
+            SetField(node, "regrowSeconds", regrow);
+            SetField(node, "interactRadius", radius);
+            SetField(node, "dropHeight", dropHeight);
+        }
 
-                var visual = new GameObject("Visual").transform;
-                visual.SetParent(rock, false);
-                Prim(PrimitiveType.Sphere, "Boulder", visual, new Vector3(0f, 0.45f, 0f), new Vector3(1.5f, 1f, 1.3f), stone, false);
-                Prim(PrimitiveType.Sphere, "Chunk", visual, new Vector3(0.55f, 0.25f, -0.35f), new Vector3(0.6f, 0.5f, 0.55f), stone, false);
+        private static GameObject BuildSawmill(Vector3 at, CarryStack player, Transform cam)
+        {
+            var root = new GameObject("Sawmill").transform;
+            root.position = at;
+            var wood = Mat("Counter", new Color(0.6f, 0.38f, 0.22f));
+            var roof = Mat("SawmillRoof", new Color(0.3f, 0.45f, 0.65f));
 
-                var node = rock.gameObject.AddComponent<ResourceNode>();
-                SetField(node, "type", ResourceType.Stone);
-                SetField(node, "yield", 3);
-                SetField(node, "hitInterval", 0.65f);
-                SetField(node, "regrowSeconds", 14f);
-                SetField(node, "interactRadius", 1.8f);
-                SetField(node, "dropHeight", 0.8f);
-                SetField(node, "visual", visual);
-            }
+            var building = new GameObject("Building").transform;
+            building.SetParent(root, false);
+            Prim(PrimitiveType.Cube, "Base", building, new Vector3(0f, 0.6f, 1.2f), new Vector3(3f, 1.2f, 2f), wood);
+            Prim(PrimitiveType.Cube, "Roof", building, new Vector3(0f, 1.35f, 1.2f), new Vector3(3.4f, 0.2f, 2.4f), roof, false);
+            // The pivot spins around its Z axis; the disc inside is tipped so it faces the camera.
+            var bladePivot = new GameObject("BladePivot").transform;
+            bladePivot.SetParent(building, false);
+            bladePivot.localPosition = new Vector3(0f, 1.25f, 0.05f);
+            var disc = Prim(PrimitiveType.Cylinder, "Blade", bladePivot, Vector3.zero, new Vector3(1.1f, 0.03f, 1.1f), Mat("Steel", new Color(0.8f, 0.82f, 0.86f)), false);
+            disc.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            Prim(PrimitiveType.Cube, "Tooth", bladePivot, new Vector3(0f, 0.5f, -0.02f), new Vector3(0.12f, 0.15f, 0.05f), Mat("FenceDark", new Color(0.55f, 0.32f, 0.18f)), false);
+            var machinePoint = new GameObject("MachinePoint").transform;
+            machinePoint.SetParent(building, false);
+            machinePoint.localPosition = new Vector3(1.2f, 1f, 0.2f);
+
+            var inPile = new GameObject("LogPile").transform;
+            inPile.SetParent(root, false);
+            inPile.localPosition = new Vector3(-2.6f, 0.05f, 1.3f);
+            var inPileC = inPile.gameObject.AddComponent<ItemPile>();
+            var outPile = new GameObject("PlankPile").transform;
+            outPile.SetParent(root, false);
+            outPile.localPosition = new Vector3(2.6f, 0.05f, 1.3f);
+            var outPileC = outPile.gameObject.AddComponent<ItemPile>();
+            SetField(outPileC, "layerHeight", 0.16f);
+
+            var mill = root.gameObject.AddComponent<Sawmill>();
+            SetField(mill, "inputPile", inPileC);
+            SetField(mill, "outputPile", outPileC);
+            SetField(mill, "machinePoint", machinePoint);
+            SetField(mill, "blade", bladePivot);
+            SetField(mill, "label", Label(root, "Sawmill", new Vector3(0f, 2.3f, 1.2f), cam, 4f));
+
+            var inPad = new GameObject("LogsInPad").transform;
+            inPad.SetParent(root, false);
+            inPad.localPosition = new Vector3(-2.6f, 0f, -1f);
+            Prim(PrimitiveType.Cube, "Pad", inPad, new Vector3(0f, 0.03f, 0f), new Vector3(2f, 0.06f, 2f), Mat("InPad", new Color(0.55f, 0.4f, 0.25f)), false);
+            Label(inPad, "LOGS IN", new Vector3(0f, 0.1f, -0.2f), cam, 3.5f);
+            var input = inPad.gameObject.AddComponent<SawmillInput>();
+            SetField(input, "sawmill", mill);
+            SetField(input, "player", player);
+            SetField(input, "radius", 1.1f);
+
+            var outPad = new GameObject("PlanksOutPad").transform;
+            outPad.SetParent(root, false);
+            outPad.localPosition = new Vector3(2.6f, 0f, -1f);
+            Prim(PrimitiveType.Cube, "Pad", outPad, new Vector3(0f, 0.03f, 0f), new Vector3(2f, 0.06f, 2f), Mat("OutPad", new Color(0.85f, 0.7f, 0.45f)), false);
+            Label(outPad, "PLANKS", new Vector3(0f, 0.1f, -0.2f), cam, 3.5f);
+            var output = outPad.gameObject.AddComponent<SawmillOutput>();
+            SetField(output, "sawmill", mill);
+            SetField(output, "player", player);
+            SetField(output, "radius", 1.1f);
+
+            return root.gameObject;
+        }
+
+        private static void BuildUnlockPad(string id, Vector3 at, CarryStack player, Transform cam, GameObject[] show, GameObject[] hide)
+        {
+            var root = new GameObject("Unlock_" + id).transform;
+            root.position = at;
+            var text = PadBase(root, Mat("UnlockPad", new Color(0.2f, 0.35f, 0.55f)), cam, out var bar);
+            var pad = root.gameObject.AddComponent<UnlockPad>();
+            SetField(pad, "unlockId", id);
+            SetField(pad, "radius", 1.2f);
+            SetField(pad, "player", player);
+            SetField(pad, "label", text);
+            SetField(pad, "fillBar", bar);
+            SetArray(pad, "showWhenUnlocked", show);
+            SetArray(pad, "hideWhenUnlocked", hide);
+        }
+
+        /// <summary>Square pad with a progress bar along its front edge and a label. Returns the label.</summary>
+        private static TMP_Text PadBase(Transform root, Material padMat, Transform cam, out Transform bar)
+        {
+            Prim(PrimitiveType.Cube, "Pad", root, new Vector3(0f, 0.03f, 0f), new Vector3(2.4f, 0.06f, 2.4f), padMat, false);
+            Prim(PrimitiveType.Cube, "BarBack", root, new Vector3(0f, 0.07f, -1.0f), new Vector3(2.2f, 0.04f, 0.25f), Mat("BarBack", new Color(0.12f, 0.12f, 0.14f)), false);
+            // bar sits on the left edge, so scaling it on X grows the fill to the right.
+            bar = new GameObject("Bar").transform;
+            bar.SetParent(root, false);
+            bar.localPosition = new Vector3(-1.1f, 0.08f, -1.0f);
+            Prim(PrimitiveType.Cube, "Fill", bar, new Vector3(1.1f, 0f, 0f), new Vector3(2.2f, 0.05f, 0.22f), Mat("BarFill", new Color(1f, 0.8f, 0.2f)), false);
+            return Label(root, "", new Vector3(0f, 0.1f, 0.2f), cam, 4.5f);
         }
 
         private static void BuildMarket(Vector3 at, CarryStack player, Transform cam)
@@ -236,24 +411,13 @@ namespace TimberHaven.EditorTools
         {
             var root = new GameObject("Upgrade_" + id).transform;
             root.position = at;
-            Prim(PrimitiveType.Cube, "Pad", root, new Vector3(0f, 0.03f, 0f), new Vector3(2.4f, 0.06f, 2.4f), Mat("UpgradePad", new Color(0.25f, 0.27f, 0.32f)), false);
-
-            // Progress bar along the front edge, growing from the left.
-            var barRoot = new GameObject("Bar").transform;
-            barRoot.SetParent(root, false);
-            barRoot.localPosition = new Vector3(-1.1f, 0.08f, -1.0f);
-            Prim(PrimitiveType.Cube, "BarBack", root, new Vector3(0f, 0.07f, -1.0f), new Vector3(2.2f, 0.04f, 0.25f), Mat("BarBack", new Color(0.12f, 0.12f, 0.14f)), false);
-            // barRoot sits on the left edge, so scaling it on X grows the bar to the right.
-            Prim(PrimitiveType.Cube, "Fill", barRoot, new Vector3(1.1f, 0f, 0f), new Vector3(2.2f, 0.05f, 0.22f), Mat("BarFill", new Color(1f, 0.8f, 0.2f)), false);
-
-            var text = Label(root, id, new Vector3(0f, 0.1f, 0.2f), cam, 4.5f);
-
+            var text = PadBase(root, Mat("UpgradePad", new Color(0.25f, 0.27f, 0.32f)), cam, out var bar);
             var pad = root.gameObject.AddComponent<UpgradePad>();
             SetField(pad, "upgradeId", id);
             SetField(pad, "radius", 1.2f);
             SetField(pad, "player", player);
             SetField(pad, "label", text);
-            SetField(pad, "fillBar", barRoot);
+            SetField(pad, "fillBar", bar);
         }
 
         // ---------------------------------------------------------------- player & items
@@ -325,7 +489,12 @@ namespace TimberHaven.EditorTools
             stone.transform.SetParent(pool.transform, false);
             Prim(PrimitiveType.Cube, "Block", stone.transform, new Vector3(0f, 0.13f, 0f), new Vector3(0.45f, 0.26f, 0.38f), Mat("StoneBlock", new Color(0.55f, 0.57f, 0.62f)), false);
 
+            var plank = new GameObject("PlankItem").AddComponent<StackItem>();
+            plank.transform.SetParent(pool.transform, false);
+            Prim(PrimitiveType.Cube, "Board", plank.transform, new Vector3(0f, 0.07f, 0f), new Vector3(0.75f, 0.12f, 0.28f), Mat("Plank", new Color(0.9f, 0.72f, 0.45f)), false);
+
             SetField(pool, "woodTemplate", wood);
+            SetField(pool, "plankTemplate", plank);
             SetField(pool, "stoneTemplate", stone);
             return pool;
         }
@@ -526,6 +695,20 @@ namespace TimberHaven.EditorTools
                 case ResourceType r: p.enumValueIndex = (int)r; break;
                 default: Debug.LogError($"Timber Haven builder: unsupported value for '{field}'."); break;
             }
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void SetArray(Object target, string field, GameObject[] values)
+        {
+            var so = new SerializedObject(target);
+            var p = so.FindProperty(field);
+            if (p == null || !p.isArray)
+            {
+                Debug.LogError($"Timber Haven builder: array '{field}' not found on {target.GetType().Name}.");
+                return;
+            }
+            p.arraySize = values.Length;
+            for (int i = 0; i < values.Length; i++) p.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 

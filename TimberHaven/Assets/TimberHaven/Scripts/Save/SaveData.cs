@@ -12,17 +12,45 @@ namespace TimberHaven.Save
         public int paid;
     }
 
+    [Serializable]
+    public sealed class UnlockEntry
+    {
+        public string id;
+        public bool unlocked;
+        public int paid;
+    }
+
+    /// <summary>Items waiting in and made by a building such as the sawmill.</summary>
+    [Serializable]
+    public sealed class ProcessorEntry
+    {
+        public string id;
+        public int input;
+        public int output;
+    }
+
     /// <summary>Everything that survives closing the game.</summary>
     [Serializable]
     public sealed class SaveData
     {
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 2;
 
         public int version = CurrentVersion;
         public int coins;
         public List<UpgradeEntry> upgrades = new List<UpgradeEntry>();
         /// <summary>Items in the backpack, bottom first, as <see cref="ResourceType"/> values.</summary>
         public List<int> carried = new List<int>();
+        /// <summary>Added in version 2.</summary>
+        public List<UnlockEntry> unlocks = new List<UnlockEntry>();
+        /// <summary>Added in version 2.</summary>
+        public List<ProcessorEntry> processors = new List<ProcessorEntry>();
+
+        public ProcessorEntry FindProcessor(string id)
+        {
+            foreach (var p in processors)
+                if (p != null && p.id == id) return p;
+            return null;
+        }
     }
 
     public static class SaveSerializer
@@ -38,6 +66,8 @@ namespace TimberHaven.Save
                 var data = JsonUtility.FromJson<SaveData>(json) ?? new SaveData();
                 if (data.upgrades == null) data.upgrades = new List<UpgradeEntry>();
                 if (data.carried == null) data.carried = new List<int>();
+                if (data.unlocks == null) data.unlocks = new List<UnlockEntry>();
+                if (data.processors == null) data.processors = new List<ProcessorEntry>();
                 if (data.coins < 0) data.coins = 0;
                 data.carried.RemoveAll(t => !Enum.IsDefined(typeof(ResourceType), t));
                 return data;

@@ -20,20 +20,20 @@ namespace TimberHaven
         [SerializeField, Min(0f)] private float autoSaveDelay = 1f;
 
         private ISaveStore _store;
-        private readonly List<ResourceType> _savedCarried = new List<ResourceType>();
-        private Func<List<int>> _carriedSnapshot;
+        private readonly List<ISaveParticipant> _participants = new List<ISaveParticipant>();
         private bool _dirty;
         private float _saveAt;
 
         public GameBalance Balance => balance;
         public Wallet Wallet { get; private set; }
         public UpgradeState Upgrades { get; private set; }
+        public UnlockState Unlocks { get; private set; }
+
+        /// <summary>The save as it was read at start. Scene objects restore their own parts from it.</summary>
+        public SaveData Loaded { get; private set; }
 
         /// <summary>Raised when any upgrade levels up, so stats can be read again.</summary>
         public event Action StatsChanged;
-
-        /// <summary>Backpack contents from the last save, bottom first.</summary>
-        public IReadOnlyList<ResourceType> SavedCarried => _savedCarried;
 
         private void Awake()
         {
@@ -60,6 +60,7 @@ namespace TimberHaven
                 MarkDirty();
                 StatsChanged?.Invoke();
             };
+            Unlocks.ProgressChanged += _ => MarkDirty();
         }
 
         private void OnDestroy()
@@ -74,8 +75,13 @@ namespace TimberHaven
             return def == null ? 0f : def.ValueAt(Upgrades.GetLevel(upgradeId));
         }
 
-        /// <summary>Lets the backpack be included in saves.</summary>
-        public void RegisterCarriedSource(Func<List<int>> snapshot) => _carriedSnapshot = snapshot;
+        /// <summary>Includes a scene object's state in every save.</summary>
+        public void Register(ISaveParticipant participant)
+        {
+            if (participant != null && !_participants.Contains(participant)) _participants.Add(participant);
+        }
+
+        public void Unregister(ISaveParticipant participant) => _participants.Remove(participant);
 
         public void MarkDirty()
         {
@@ -104,7 +110,12 @@ namespace TimberHaven
                 if (u == null || string.IsNullOrEmpty(u.id)) continue;
                 data.upgrades.Add(new UpgradeEntry { id = u.id, level = Upgrades.GetLevel(u.id), paid = Upgrades.GetPaid(u.id) });
             }
-            if (_carriedSnapshot != null) data.carried = _carriedSnapshot();
+            foreach (var u in balance.unlocks)
+            {
+                if (u == null || string.IsNullOrEmpty(u.id)) continue;
+                data.unlocks.Add(new UnlockEntry { id = u.id, unlocked = Unlocks.IsUnlocked(u.id), paid = Unlocks.GetPaid(u.id) });
+            }
+            foreach (var p in _participants) p.WriteTo(data);
             _store.Save(SaveSerializer.ToJson(data));
             _dirty = false;
         }
@@ -114,7 +125,7 @@ namespace TimberHaven
         {
             _store.Clear();
             _dirty = false;
-            _carriedSnapshot = null;
+            _participants.Clear();
             UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.buildIndex >= 0 ? gameObject.scene.buildIndex : 0);
         }
 
@@ -128,8 +139,13 @@ namespace TimberHaven
                 if (e == null) continue;
                 Upgrades.Restore(e.id, e.level, e.paid, balance.Find(e.id));
             }
-            _savedCarried.Clear();
-            foreach (var t in data.carried) _savedCarried.Add((ResourceType)t);
+            Unlocks = new UnlockState();
+            foreach (var e in data.unlocks)
+            {
+                if (e == null) continue;
+                Unlocks.Restore(e.id, e.unlocked, e.paid, balance.FindUnlock(e.id));
+            }
+            Loaded = data;
         }
     }
 }

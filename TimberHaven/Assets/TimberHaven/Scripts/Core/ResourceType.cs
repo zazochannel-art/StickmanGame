@@ -5,5 +5,7 @@ namespace TimberHaven
     {
         Wood = 0,
         Stone = 1,
+        /// <summary>Made from wood at the sawmill.</summary>
+        Plank = 2,
     }
 }

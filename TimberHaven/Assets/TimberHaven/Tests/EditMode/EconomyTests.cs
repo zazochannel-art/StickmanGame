@@ -113,6 +113,10 @@ namespace TimberHaven.Tests
                 Assert.That(b.Find(UpgradeIds.Speed), Is.Not.Null);
                 Assert.That(b.Find(UpgradeIds.Tool), Is.Not.Null);
                 Assert.That(b.PriceOf(ResourceType.Stone), Is.GreaterThan(b.PriceOf(ResourceType.Wood)));
+                Assert.That(b.PriceOf(ResourceType.Plank), Is.GreaterThan(b.PriceOf(ResourceType.Wood)), "the sawmill must be worth it");
+                Assert.That(b.FindUnlock(UnlockIds.Quarry), Is.Not.Null);
+                Assert.That(b.FindUnlock(UnlockIds.Sawmill), Is.Not.Null);
+                Assert.That(b.FindUnlock(UnlockIds.PineGrove), Is.Not.Null);
             }
             finally
             {
