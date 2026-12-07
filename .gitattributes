@@ -1,0 +1,9 @@
+# Unity YAML assets: let Git merge them as text and keep LF line endings.
+*.unity     text eol=lf
+*.prefab    text eol=lf
+*.asset     text eol=lf
+*.mat       text eol=lf
+*.meta      text eol=lf
+*.cs        text eol=lf diff=csharp
+*.asmdef    text eol=lf
+*.inputactions text eol=lf
