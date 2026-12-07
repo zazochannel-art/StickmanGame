@@ -19,7 +19,12 @@ and spend the coins on upgrades.
 | 4b | Island look: grass islands in turquoise water, plank bridges, rope fences, round trees, sky and mountains | Code done, not yet run in Unity |
 | 5 | Android settings and builds (APK, Google Play bundle), 60 fps, safe area, back button | Code done, not yet run in Unity |
 | 6 | Beginner guide: objective line and arrows showing what to do next | Code done, not yet run in Unity |
+| 6b | CC0 KayKit 3D models: trees, rocks, sawmill, hut, items, props ([Docs/Models.md](Docs/Models.md)) | Code done, not yet run in Unity |
 
 This folder is its own Unity project, separate from Echo Run at the repository root.
 
 Setup and test steps: [Docs/Milestone1.md](Docs/Milestone1.md), then [Docs/Milestone2.md](Docs/Milestone2.md), [Docs/Milestone3.md](Docs/Milestone3.md) [Docs/Milestone4.md](Docs/Milestone4.md), [Docs/IslandLook.md](Docs/IslandLook.md), [Docs/Milestone5.md](Docs/Milestone5.md) and [Docs/Milestone6.md](Docs/Milestone6.md).
+
+## Credits
+
+- 3D models: KayKit Medieval Hexagon Pack by Kay Lousberg (www.kaylousberg.com), CC0. See [Docs/Models.md](Docs/Models.md).

@@ -56,6 +56,7 @@ namespace TimberHaven.EditorTools
 
             var style = IslandStyle.LoadOrCreateAssets();
             s_style = style.Style;
+            ModelKit.Reset();
             var gm = new GameObject("GameManager").AddComponent<GameManager>();
             SetField(gm, "balance", balance);
 
@@ -186,6 +187,7 @@ namespace TimberHaven.EditorTools
             BuildHelpers(new Vector3(-9.6f, 0f, -2f), market, doorways, player, cam.transform);
             BuildGuide(player, market, hud.transform);
 
+            BuildProps(scenery, keepClear);
             BuildScenery(scenery, style, keepClear, sawmill.transform);
 
             quarry.gameObject.SetActive(false);
@@ -324,7 +326,8 @@ namespace TimberHaven.EditorTools
         private static void CampTree(Transform parent, Vector3 pos, int index)
         {
             var visual = NodeRoot(parent, "Tree", pos, out var node, 0.3f);
-            NodeMesh(visual, "Tree", StyleGeometry.Tree(100 + index), 0.85f, index * 47f);
+            if (ModelKit.Spawn(visual, "tree_single_A", Vector3.zero, index * 47f, ModelKit.Fit.Height, 3.4f + (index % 3) * 0.25f) == null)
+                NodeMesh(visual, "Tree", StyleGeometry.Tree(100 + index), 0.85f, index * 47f);
             SetNode(node, ResourceType.Wood, 4, 0.45f, 9f, 1.7f, 1.2f);
         }
 
@@ -332,18 +335,53 @@ namespace TimberHaven.EditorTools
         private static void GroveTree(Transform parent, Vector3 pos, int index)
         {
             var visual = NodeRoot(parent, "BigTree", pos, out var node, 0.35f);
-            NodeMesh(visual, "Tree", StyleGeometry.Tree(500 + index), 1.1f, index * 61f);
+            if (ModelKit.Spawn(visual, "tree_single_B", Vector3.zero, index * 61f, ModelKit.Fit.Height, 4.3f + (index % 3) * 0.3f) == null)
+                NodeMesh(visual, "Tree", StyleGeometry.Tree(500 + index), 1.1f, index * 61f);
             SetNode(node, ResourceType.Wood, 6, 0.4f, 12f, 1.8f, 1.4f);
         }
 
         private static void Rock(Transform parent, Vector3 pos, int index)
         {
             var visual = NodeRoot(parent, "Rock", pos, out var node, 0.6f);
+            string big = index % 2 == 0 ? "rock_single_E" : "rock_single_C";
+            if (ModelKit.Spawn(visual, big, Vector3.zero, index * 53f, ModelKit.Fit.Width, 2.3f) != null)
+            {
+                ModelKit.Spawn(visual, "rock_single_A", new Vector3(1.1f, 0f, -0.6f), index * 31f, ModelKit.Fit.Width, 0.8f);
+                SetNode(node, ResourceType.Stone, 3, 0.65f, 14f, 1.8f, 0.8f);
+                return;
+            }
             var mesh = new MeshData();
             mesh.Append(StyleGeometry.Rock(300 + index), new Vector3(0f, 0.45f, 0f), 0f, new Vector3(0.95f, 0.9f, 0.85f));
             mesh.Append(StyleGeometry.Rock(400 + index), new Vector3(0.75f, 0.18f, -0.45f), 30f, Vector3.one * 0.42f);
             NodeMesh(visual, "Boulder", mesh, 1f, index * 53f);
             SetNode(node, ResourceType.Stone, 3, 0.65f, 14f, 1.8f, 0.8f);
+        }
+
+        /// <summary>
+        /// KayKit props (tent, barrels, crates, sacks, wheelbarrow) around the market, the sawmill and the hut.
+        /// Look only: no colliders, placed off the walking paths. Skipped if the pack is missing.
+        /// </summary>
+        private static void BuildProps(Transform scenery, List<Vector3> keepClear)
+        {
+            var props = new GameObject("Props").transform;
+            props.SetParent(scenery, false);
+            void Prop(string model, float x, float z, float yaw, ModelKit.Fit fit, float size, float clear)
+            {
+                if (ModelKit.Spawn(props, model, new Vector3(x, 0f, z), yaw, fit, size, true) != null)
+                    keepClear.Add(new Vector3(x, z, clear));
+            }
+            // Market at (-6, -7.5): goods stacked beside the stall.
+            Prop("barrel", -8.4f, -9.2f, 0f, ModelKit.Fit.Height, 0.9f, 0.7f);
+            Prop("barrel", -8.9f, -8.4f, 40f, ModelKit.Fit.Height, 0.9f, 0.7f);
+            Prop("crate_A_big", -3.7f, -9.3f, 15f, ModelKit.Fit.Height, 0.9f, 0.8f);
+            Prop("crate_B_small", -3.4f, -8.3f, -20f, ModelKit.Fit.Height, 0.6f, 0.6f);
+            Prop("sack", -4.3f, -10.2f, 0f, ModelKit.Fit.Height, 0.6f, 0.5f);
+            // Sawmill at (5, 5): a wheelbarrow and a crate behind the plank pile.
+            Prop("wheelbarrow", 8.8f, 7.9f, -60f, ModelKit.Fit.Width, 1.5f, 1f);
+            Prop("crate_B_small", 8.3f, 9.2f, 10f, ModelKit.Fit.Height, 0.6f, 0.6f);
+            // Hut at (-9.6, -2): a tent and a barrel behind it, by the west shore.
+            Prop("tent", -10.2f, -5.6f, 30f, ModelKit.Fit.Width, 1.9f, 1.3f);
+            Prop("barrel", -11f, 0.4f, 0f, ModelKit.Fit.Height, 0.9f, 0.6f);
         }
 
         /// <summary>A palette-material mesh as a child of <paramref name="parent"/> (not static: pads and buildings get switched on and off).</summary>
@@ -521,7 +559,9 @@ namespace TimberHaven.EditorTools
             building.SetParent(root, false);
             // Box collider only; the log cabin mesh is the look.
             Prim(PrimitiveType.Cube, "Base", building, new Vector3(0f, 0.6f, 1.2f), new Vector3(3f, 1.2f, 2f), wood).GetComponent<MeshRenderer>().enabled = false;
-            StyleMesh(building, "Cabin", new Vector3(0f, 0f, 1.2f), CampScenery.LogCabin(3f, 2f, 1.2f, 0.25f, false, Swatch.MushroomRed));
+            // The KayKit lumber mill (front turned to the camera); the procedural log cabin if the pack is missing.
+            if (ModelKit.Spawn(building, "building_lumbermill_yellow", new Vector3(0f, 0f, 1.3f), 180f, ModelKit.Fit.Width, 3.2f) == null)
+                StyleMesh(building, "Cabin", new Vector3(0f, 0f, 1.2f), CampScenery.LogCabin(3f, 2f, 1.2f, 0.25f, false, Swatch.MushroomRed));
             // The pivot spins around its Z axis; the disc inside is tipped so it faces the camera.
             var bladePivot = new GameObject("BladePivot").transform;
             bladePivot.SetParent(building, false);
@@ -548,7 +588,7 @@ namespace TimberHaven.EditorTools
             SetField(mill, "outputPile", outPileC);
             SetField(mill, "machinePoint", machinePoint);
             SetField(mill, "blade", bladePivot);
-            SetField(mill, "label", Label(root, "Sawmill", new Vector3(0f, 2.3f, 1.2f), cam, 4f));
+            SetField(mill, "label", Label(root, "Sawmill", new Vector3(0f, ModelKit.Has("building_lumbermill_yellow") ? 2.9f : 2.3f, 1.2f), cam, 4f));
 
             var inPad = new GameObject("LogsInPad").transform;
             inPad.SetParent(root, false);
@@ -700,7 +740,9 @@ namespace TimberHaven.EditorTools
             hut.position = hutAt;
             // Box collider only; a log cabin with a mossy roof and a door facing the pads is the look.
             Prim(PrimitiveType.Cube, "Walls", hut, new Vector3(0f, 0.8f, 0f), new Vector3(2.4f, 1.6f, 2.2f), Mat("HutWalls", new Color(0.82f, 0.68f, 0.5f))).GetComponent<MeshRenderer>().enabled = false;
-            StyleMesh(hut, "Cabin", Vector3.zero, CampScenery.LogCabin(2.4f, 2.2f, 1.6f, 0.35f, true, Swatch.GrassSide));
+            // The KayKit cottage with its door turned to +X (towards the pads); the procedural cabin if the pack is missing.
+            if (ModelKit.Spawn(hut, "building_home_A_yellow", Vector3.zero, 90f, ModelKit.Fit.Width, 2.6f) == null)
+                StyleMesh(hut, "Cabin", Vector3.zero, CampScenery.LogCabin(2.4f, 2.2f, 1.6f, 0.35f, true, Swatch.GrassSide));
             var spawn = new GameObject("SpawnPoint").transform;
             spawn.SetParent(hut, false);
             spawn.localPosition = new Vector3(1.9f, 0f, 0f);
@@ -778,12 +820,16 @@ namespace TimberHaven.EditorTools
 
             var wood = new GameObject("WoodItem").AddComponent<StackItem>();
             wood.transform.SetParent(pool.transform, false);
-            var log = Prim(PrimitiveType.Cylinder, "Log", wood.transform, new Vector3(0f, 0.13f, 0f), new Vector3(0.26f, 0.3f, 0.26f), Mat("Log", new Color(0.62f, 0.4f, 0.22f)), false);
-            log.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            if (ModelKit.Spawn(wood.transform, "resource_lumber", Vector3.zero, 0f, ModelKit.Fit.Width, 0.62f, false, false) == null)
+            {
+                var log = Prim(PrimitiveType.Cylinder, "Log", wood.transform, new Vector3(0f, 0.13f, 0f), new Vector3(0.26f, 0.3f, 0.26f), Mat("Log", new Color(0.62f, 0.4f, 0.22f)), false);
+                log.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            }
 
             var stone = new GameObject("StoneItem").AddComponent<StackItem>();
             stone.transform.SetParent(pool.transform, false);
-            Prim(PrimitiveType.Cube, "Block", stone.transform, new Vector3(0f, 0.13f, 0f), new Vector3(0.45f, 0.26f, 0.38f), Mat("StoneBlock", new Color(0.55f, 0.57f, 0.62f)), false);
+            if (ModelKit.Spawn(stone.transform, "resource_stone", Vector3.zero, 0f, ModelKit.Fit.Height, 0.27f, false, false) == null)
+                Prim(PrimitiveType.Cube, "Block", stone.transform, new Vector3(0f, 0.13f, 0f), new Vector3(0.45f, 0.26f, 0.38f), Mat("StoneBlock", new Color(0.55f, 0.57f, 0.62f)), false);
 
             var plank = new GameObject("PlankItem").AddComponent<StackItem>();
             plank.transform.SetParent(pool.transform, false);

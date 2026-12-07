@@ -105,7 +105,7 @@ namespace TimberHaven.EditorTools
             return texture;
         }
 
-        private static Material LoadOrCreateLit(string path, Texture2D baseMap, float smoothness)
+        internal static Material LoadOrCreateLit(string path, Texture2D baseMap, float smoothness)
         {
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null)
