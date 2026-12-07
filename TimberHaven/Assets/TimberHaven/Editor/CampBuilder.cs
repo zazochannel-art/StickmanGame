@@ -578,7 +578,7 @@ namespace TimberHaven.EditorTools
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.62f, 0.78f, 0.9f);
             go.AddComponent<AudioListener>();
-            var offset = new Vector3(0f, 14f, -10f);
+            var offset = new Vector3(0f, 22f, -13f);
             go.transform.position = offset;
             go.transform.rotation = Quaternion.LookRotation(-offset, Vector3.up);
             var follow = go.AddComponent<CameraFollow>();
