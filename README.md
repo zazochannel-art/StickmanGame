@@ -1,0 +1,39 @@
+# STICKMAN: ECHO RUN
+
+An original third-person 3D stickman platformer for Android: parkour, physics puzzles and the
+**Echo Clone** — record up to 5 seconds of your movement and a translucent blue ghost replays it to
+hold down pressure plates while you move on.
+
+Unity 6.3 LTS · URP · Input System · Cinemachine 3 · CharacterController · Netcode for GameObjects (later)
+
+## Status
+
+| Milestone | Scope | Status |
+|---|---|---|
+| 1 | Project architecture, stickman, camera, movement, jump, double jump, dash | In review — see [Docs/Milestone1.md](Docs/Milestone1.md) |
+| 2 | EchoRecorder, EchoPlayback, EchoManager | Not started |
+| 3 | Pressure plates, bridge, complete tutorial level | Not started |
+| 4 | Menus, touch controls, checkpoints, saving | Not started |
+| 5 | Online co-op (Netcode, Lobby, Relay) | Not started |
+| 6 | Optimisation, testing, Android build | Not started |
+
+## Repository layout
+
+The repository root is the Unity project root. Unity-generated folders (`Library/`, `Temp/`, `Logs/`,
+`UserSettings/`) are ignored.
+
+```
+Assets/
+  Art/ Animations/ Audio/ Materials/ Prefabs/ Scenes/
+  Settings/Input/EchoRunControls.inputactions   Input System actions (Move, Look, Jump, Dash)
+  Settings/Player/                              PlayerMovementSettings asset (created by the setup tool)
+  Scripts/                                      EchoRun runtime assembly
+    Player/ Echo/ Gameplay/ UI/ Levels/ Multiplayer/ SaveSystem/
+  Editor/                                       EchoRun.Editor assembly (setup tools)
+  Tests/EditMode/                               Unit tests for the movement rules
+Docs/                                           Milestone reports and setup guides
+```
+
+## Getting started
+
+Follow the setup steps in [Docs/Milestone1.md](Docs/Milestone1.md#setup-în-unity).
