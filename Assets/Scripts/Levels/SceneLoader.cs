@@ -18,6 +18,8 @@ namespace EchoRun.Levels
                 Debug.LogError("[Echo Run] Cannot load level: no level or scene name.");
                 return false;
             }
+            // Online, the host changes the level for everyone through the network scene manager.
+            if (NetworkSessionBridge.IsOnline) return NetworkSessionBridge.Current.LoadLevel(level.sceneName);
 
             SaveService.Data.lastPlayedLevelId = level.levelId ?? string.Empty;
             SaveService.MarkDirty();
@@ -27,6 +29,12 @@ namespace EchoRun.Levels
         public static bool LoadMainMenu(LevelCatalog catalog)
         {
             string scene = catalog != null && !string.IsNullOrEmpty(catalog.mainMenuScene) ? catalog.mainMenuScene : "MainMenu";
+            if (NetworkSessionBridge.IsOnline)
+            {
+                PrepareForLoad();
+                NetworkSessionBridge.Current.LeaveToMainMenu(scene);
+                return true;
+            }
             return Load(scene);
         }
 
@@ -57,7 +65,8 @@ namespace EchoRun.Levels
             return true;
         }
 
-        private static void PrepareForLoad()
+        /// <summary>Unpauses, clears menu state and flushes the save. Call before any scene change.</summary>
+        public static void PrepareForLoad()
         {
             GamePause.ResetForSceneLoad();
             GameUiState.ResetForSceneLoad();

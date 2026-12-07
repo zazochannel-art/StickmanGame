@@ -33,6 +33,9 @@ namespace EchoRun.Levels
         /// <summary>Raised once when the level is completed. Argument: completion time in seconds.</summary>
         public event Action<float> LevelCompleted;
 
+        /// <summary>Raised when an online co-op restart puts everyone back at the start without reloading the scene.</summary>
+        public event Action RunReset;
+
         public string LevelId => levelId;
         public bool IsCompleted { get; private set; }
         public bool IsPaused => GamePause.IsPaused;
@@ -40,6 +43,9 @@ namespace EchoRun.Levels
         public float ElapsedTime { get; private set; }
         /// <summary>Saved result of the completed run. Valid once <see cref="IsCompleted"/> is true.</summary>
         public CompletionResult LastResult { get; private set; }
+        /// <summary>The local player's input reader (also used by co-op code to find the local player).</summary>
+        public PlayerInputReader PlayerInput => playerInput;
+        public EchoManager EchoManager => echoManager;
 
         private void Awake()
         {
@@ -107,28 +113,100 @@ namespace EchoRun.Levels
 
         public void TogglePause() => SetPaused(!GamePause.IsPaused);
 
+        /// <summary>
+        /// The local player reached the goal. Offline this completes the level; online the host is
+        /// told and completes it for everyone (<see cref="CompleteFromNetwork"/>).
+        /// </summary>
         public void CompleteLevel()
         {
             if (IsCompleted) return;
-            IsCompleted = true;
+            if (NetworkSessionBridge.IsOnline)
+            {
+                NetworkSessionBridge.Current.ReportGoalReached(ElapsedTime);
+                return;
+            }
 
-            if (playerInput != null) playerInput.InputEnabled = false;
-            if (echoManager != null) echoManager.enabled = false;
-
+            FinishRun();
             LastResult = SaveService.Data.RecordCompletion(levelId, ElapsedTime);
             SaveService.MarkDirty();
             SaveService.Save();
-
             Debug.Log($"[Echo Run] Level '{levelId}' completed in {ElapsedTime:F2}s (best {LastResult.BestTime:F2}s{(LastResult.IsNewBest ? ", new record" : "")}).");
             LevelCompleted?.Invoke(ElapsedTime);
         }
 
-        /// <summary>Reloads the level. The player starts at the last checkpoint, if one was reached.</summary>
-        public void RestartFromCheckpoint() => SceneLoader.ReloadCurrent();
+        /// <summary>
+        /// Online co-op: the host announced that a player reached the goal. Co-op runs are not
+        /// saved as single-player records, so the result has no best time.
+        /// </summary>
+        public void CompleteFromNetwork(float teamTime)
+        {
+            if (IsCompleted) return;
+            ElapsedTime = Mathf.Max(0f, teamTime);
+            FinishRun();
+            LastResult = new CompletionResult(ElapsedTime, -1f, false, false);
+            Debug.Log($"[Echo Run] Co-op level '{levelId}' completed in {ElapsedTime:F2}s.");
+            LevelCompleted?.Invoke(ElapsedTime);
+        }
 
-        /// <summary>Reloads the level from the very start, forgetting the checkpoint.</summary>
+        /// <summary>
+        /// Online co-op restart: deletes the Echo, clears checkpoints and moves the local player to
+        /// its start position without reloading the scene (reloading would disconnect the session).
+        /// </summary>
+        public void ResetRun(Vector3 spawnPosition, Quaternion spawnRotation)
+        {
+            if (GamePause.IsPaused) SetPaused(false);
+            if (echoManager != null)
+            {
+                echoManager.enabled = true;
+                echoManager.DeleteEcho();
+            }
+            if (checkpoints != null) checkpoints.ResetProgress();
+            if (playerInput != null)
+            {
+                var fall = playerInput.GetComponent<PlayerFallRecovery>();
+                if (fall != null)
+                {
+                    fall.SetRespawnPoint(spawnPosition, spawnRotation);
+                    fall.Respawn();
+                }
+                playerInput.InputEnabled = true;
+            }
+            IsCompleted = false;
+            ElapsedTime = 0f;
+            RunReset?.Invoke();
+        }
+
+        private void FinishRun()
+        {
+            IsCompleted = true;
+            if (playerInput != null) playerInput.InputEnabled = false;
+            if (echoManager != null) echoManager.enabled = false;
+        }
+
+        /// <summary>
+        /// Reloads the level; the player starts at the last checkpoint, if one was reached.
+        /// Online only the local player is moved back to its last checkpoint (or start).
+        /// </summary>
+        public void RestartFromCheckpoint()
+        {
+            if (NetworkSessionBridge.IsOnline)
+            {
+                if (GamePause.IsPaused) SetPaused(false);
+                var fall = playerInput != null ? playerInput.GetComponent<PlayerFallRecovery>() : null;
+                if (fall != null) fall.Respawn();
+                return;
+            }
+            SceneLoader.ReloadCurrent();
+        }
+
+        /// <summary>Reloads the level from the very start, forgetting the checkpoint. Online: restarts it for everyone.</summary>
         public void RestartLevel()
         {
+            if (NetworkSessionBridge.IsOnline)
+            {
+                NetworkSessionBridge.Current.RequestRestartForEveryone();
+                return;
+            }
             if (checkpoints != null) checkpoints.ClearSavedCheckpoint();
             else if (SaveService.Data.ClearCheckpoint(levelId)) SaveService.MarkDirty();
             SceneLoader.ReloadCurrent();

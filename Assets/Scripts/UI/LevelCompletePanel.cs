@@ -33,12 +33,20 @@ namespace EchoRun.UI
 
         private void OnEnable()
         {
-            if (level != null) level.LevelCompleted += OnLevelCompleted;
+            if (level != null)
+            {
+                level.LevelCompleted += OnLevelCompleted;
+                level.RunReset += OnRunReset;
+            }
         }
 
         private void OnDisable()
         {
-            if (level != null) level.LevelCompleted -= OnLevelCompleted;
+            if (level != null)
+            {
+                level.LevelCompleted -= OnLevelCompleted;
+                level.RunReset -= OnRunReset;
+            }
             if (_menuRegistered) { _menuRegistered = false; GameUiState.SetMenuOpen(false); }
         }
 
@@ -48,11 +56,19 @@ namespace EchoRun.UI
             if (timeText != null) timeText.text = "Time  " + UiTime.Format(result.Time);
             if (bestText != null) bestText.text = "Best  " + UiTime.Format(result.BestTime);
             if (newRecordBadge != null) newRecordBadge.SetActive(result.IsNewBest);
+            // Online only the host can change the level for everyone.
+            bool canChangeLevel = !NetworkSessionBridge.IsOnline || NetworkSessionBridge.Current.IsHost;
             if (nextButton != null)
-                nextButton.gameObject.SetActive(catalog != null && catalog.GetNext(level.LevelId) != null);
+                nextButton.gameObject.SetActive(canChangeLevel && catalog != null && catalog.GetNext(level.LevelId) != null);
 
             if (panel != null) panel.SetActive(true);
             if (!_menuRegistered) { _menuRegistered = true; GameUiState.SetMenuOpen(true); }
+        }
+
+        private void OnRunReset()
+        {
+            if (panel != null) panel.SetActive(false);
+            if (_menuRegistered) { _menuRegistered = false; GameUiState.SetMenuOpen(false); }
         }
 
         private void LoadNext()

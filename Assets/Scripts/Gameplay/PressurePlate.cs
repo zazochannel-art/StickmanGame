@@ -41,6 +41,12 @@ namespace EchoRun.Gameplay
         public event Action<bool> StateChanged;
 
         public bool IsPressed { get; private set; }
+
+        /// <summary>
+        /// When true the plate ignores what stands on it and only changes through
+        /// <see cref="SetPressedExternally"/>. Co-op clients use this: the host decides plate state.
+        /// </summary>
+        public bool ExternalControl { get; set; }
         public int OccupantCount => _occupants.Count;
 
         private const int MaxOccupants = 8;
@@ -89,12 +95,20 @@ namespace EchoRun.Gameplay
             for (int i = _occupants.Count - 1; i >= 0; i--)
             {
                 Collider c = _occupants.ItemAt(i);
-                if (c == null || !c.enabled || !c.gameObject.activeInHierarchy) _occupants.RemoveAt(i);
+                if (c == null || !c.enabled || !c.gameObject.activeInHierarchy || !Accepts(c)) _occupants.RemoveAt(i);
             }
+        }
+
+        /// <summary>Sets the state decided elsewhere (the co-op host). Only works with <see cref="ExternalControl"/> on.</summary>
+        public void SetPressedExternally(bool pressed)
+        {
+            if (!ExternalControl || pressed == IsPressed) return;
+            SetPressed(pressed);
         }
 
         private void Update()
         {
+            if (ExternalControl) return;
             bool occupied = _occupants.IsOccupied;
             if (occupied) _emptyTime = 0f;
             else _emptyTime += Time.deltaTime;
@@ -107,6 +121,9 @@ namespace EchoRun.Gameplay
         {
             if (acceptEcho && other.GetComponentInParent<EchoPlayback>() != null) return true;
             if (acceptPlayer && other.GetComponentInParent<PlayerMotor>() != null) return true;
+            IPlateOccupant occupant = other.GetComponentInParent<IPlateOccupant>();
+            if (occupant != null && occupant.CanPressPlates)
+                return occupant.IsEchoOccupant ? acceptEcho : acceptPlayer;
             return false;
         }
 
