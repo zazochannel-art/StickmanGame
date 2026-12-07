@@ -91,6 +91,8 @@ namespace EchoRun.EditorTools
                 CheckpointSystem checkpoints = CreateCheckpointSystem(level, checkpointList);
                 RectTransform levelSafeArea = AddLevelUi(level, checkpoints, catalog);
                 extendLevel?.Invoke(level, levelSafeArea);
+                // Art style: islands, water, sky (visual only; colliders unchanged).
+                VisualStyle.ApplyToLevel(level, def.Id);
                 // Milestone 6: sound, effects, FPS overlay.
                 Milestone6Content.AddFeedback(level, checkpoints, levelSafeArea);
                 Milestone3Setup.SaveLevelScene(level, def.ScenePath);
@@ -469,12 +471,8 @@ namespace EchoRun.EditorTools
         private static void BuildMainMenuScene(LevelCatalog catalog, Action<MenuParts> extend)
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
-            Camera cam = Camera.main;
-            if (cam != null)
-            {
-                cam.clearFlags = CameraClearFlags.SolidColor;
-                cam.backgroundColor = new Color(0.12f, 0.16f, 0.24f);
-            }
+            // Islands, water and sky behind the menu, the camera slowly circling them.
+            VisualStyle.BuildMenuBackdrop();
 
             EchoUiBuilder.CreateEventSystem();
             Canvas canvas = EchoUiBuilder.CreateCanvas("MenuUI");
@@ -485,6 +483,9 @@ namespace EchoRun.EditorTools
             RectTransform main = EchoUiBuilder.Stretch(EchoUiBuilder.Rect("MainPanel", safe));
             var title = EchoUiBuilder.Text("Title", main, "STICKMAN\n<size=70%><color=#4DA6FF>ECHO RUN</color></size>", 130f);
             EchoUiBuilder.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -60f), new Vector2(1400f, 330f));
+            // Dark outline: the title sits on a bright sky now.
+            title.outlineWidth = 0.22f;
+            title.outlineColor = new Color32(20, 40, 70, 255);
 
             RectTransform column = EchoUiBuilder.Place(EchoUiBuilder.Rect("Buttons", main), new Vector2(0.5f, 0f), new Vector2(0f, 80f), new Vector2(640f, 520f));
             var layout = column.gameObject.AddComponent<VerticalLayoutGroup>();
