@@ -1,0 +1,39 @@
+{
+    "name": "EchoRun.Multiplayer.Editor",
+    "rootNamespace": "EchoRun.EditorTools",
+    "references": [
+        "EchoRun",
+        "EchoRun.Editor",
+        "EchoRun.Multiplayer",
+        "Unity.Netcode.Runtime",
+        "Unity.InputSystem",
+        "Unity.Cinemachine",
+        "UnityEngine.UI",
+        "Unity.TextMeshPro"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "ECHO_NETCODE",
+        "ECHO_MULTIPLAYER_SERVICES"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.netcode.gameobjects",
+            "expression": "2.0.0",
+            "define": "ECHO_NETCODE"
+        },
+        {
+            "name": "com.unity.services.multiplayer",
+            "expression": "1.0.0",
+            "define": "ECHO_MULTIPLAYER_SERVICES"
+        }
+    ],
+    "noEngineReferences": false
+}

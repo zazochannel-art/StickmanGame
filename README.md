@@ -14,7 +14,7 @@ Unity 6.3 LTS · URP · Input System · Cinemachine 3 · CharacterController · 
 | 2 | EchoRecorder, EchoPlayback, EchoManager | In review — see [Docs/Milestone2.md](Docs/Milestone2.md) |
 | 3 | Pressure plates, bridge, complete tutorial level | In review — see [Docs/Milestone3.md](Docs/Milestone3.md) |
 | 4 | Menus, touch controls, checkpoints, saving | In review — see [Docs/Milestone4.md](Docs/Milestone4.md) |
-| 5 | Online co-op (Netcode, Lobby, Relay) | Not started |
+| 5 | Online co-op (Netcode, sessions, Relay) | In review — see [Docs/Milestone5.md](Docs/Milestone5.md) |
 | 6 | Optimisation, testing, Android build | Not started |
 
 ## Repository layout
@@ -29,10 +29,12 @@ Assets/
   Settings/Player/                              PlayerMovementSettings asset (created by the setup tool)
   Settings/Echo/                                EchoSettings asset (created by the setup tool)
   Settings/Levels/                              LevelCatalog asset (created by the setup tool)
+  Settings/Network/                             Network prefab list (created by the setup tool)
   Scripts/                                      EchoRun runtime assembly
     Player/ Echo/ Gameplay/ UI/ Levels/ Multiplayer/ SaveSystem/
   Editor/                                       EchoRun.Editor assembly (setup tools)
-  Tests/EditMode/                               Unit tests (movement, Echo buffer, plates, save system)
+  Editor/Multiplayer/                           Online co-op setup tool (needs the Netcode packages)
+  Tests/EditMode/                               Unit tests (movement, Echo buffer, plates, save system, co-op logic)
 Docs/                                           Milestone reports and setup guides
 ```
 

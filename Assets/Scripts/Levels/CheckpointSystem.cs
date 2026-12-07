@@ -55,7 +55,8 @@ namespace EchoRun.Levels
 
         private void Start()
         {
-            if (!_configured) return;
+            // Online co-op starts every player at their assigned spawn; saved single-player checkpoints do not apply.
+            if (!_configured || NetworkSessionBridge.IsOnline) return;
             int saved = SaveService.Data.GetCheckpoint(level.LevelId);
             if (saved < 0) return;
 
@@ -83,12 +84,25 @@ namespace EchoRun.Levels
             if (checkpoint.Index <= CurrentIndex) return;
 
             Activate(checkpoint);
-            if (SaveService.Data.TrySetCheckpoint(level.LevelId, checkpoint.Index, level.ElapsedTime))
+            if (!NetworkSessionBridge.IsOnline && SaveService.Data.TrySetCheckpoint(level.LevelId, checkpoint.Index, level.ElapsedTime))
             {
                 SaveService.MarkDirty();
                 SaveService.Save();
             }
             CheckpointReached?.Invoke(checkpoint);
+        }
+
+        /// <summary>
+        /// Forgets the checkpoint reached in this run (flags back to idle). The caller sets the new
+        /// respawn point. Used by the online co-op restart, which does not reload the scene.
+        /// </summary>
+        public void ResetProgress()
+        {
+            CurrentIndex = -1;
+            for (int i = 0; i < checkpoints.Length; i++)
+            {
+                if (checkpoints[i] != null) checkpoints[i].SetVisualActive(false);
+            }
         }
 
         /// <summary>Forgets the stored checkpoint so the next load starts at the level start.</summary>

@@ -31,30 +31,60 @@ namespace EchoRun.EditorTools
         internal const string MainMenuScenePath = Milestone1Setup.ScenesFolder + "/" + MainMenuSceneName + ".unity";
         internal const string TutorialLevelId = "L01_Tutorial";
 
-        [MenuItem("Echo Run/Milestone 4/Build Menus and Tutorial Level")]
+        internal const string BuildMenuPath = "Echo Run/Milestone 4/Build Menus and Tutorial Level";
+
+        /// <summary>Parts of the generated main menu that later milestones extend before it is saved.</summary>
+        internal struct MenuParts
+        {
+            public Canvas Canvas;
+            public RectTransform SafeArea;
+            public RectTransform ButtonColumn;
+            public Button PlayButton;
+            public MainMenuController Menu;
+            public LevelCatalog Catalog;
+        }
+
+        [MenuItem(BuildMenuPath)]
         public static void BuildAll()
         {
-            if (!EnsureTextMeshProResources()) return;
+            if (!CheckPrerequisites(BuildMenuPath)) return;
+            BuildScenes(null, null);
+            Debug.Log("[Echo Run] Milestone 4 built. MainMenu is open: press Play, then Play > 1. Tutorial. " +
+                      "Escape pauses. To try touch controls in the Editor: Settings > Touch controls: ON.");
+        }
+
+        /// <summary>TMP resources, input actions, earlier milestones, overwrite confirmations. False = stop.</summary>
+        internal static bool CheckPrerequisites(string rerunMenuPath)
+        {
+            if (!EnsureTextMeshProResources(rerunMenuPath)) return false;
             if (Milestone2Setup.FindAction("Player/Pause") == null)
             {
                 EditorUtility.DisplayDialog("Echo Run setup",
                     $"Action Player/Pause is missing in {Milestone1Setup.InputActionsPath}. Pull the Milestone 4 version of the file.", "OK");
-                return;
+                return false;
             }
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(MainMenuScenePath) != null &&
                 !EditorUtility.DisplayDialog("Echo Run setup", $"{MainMenuScenePath} already exists. Replace it?", "Replace", "Cancel"))
-                return;
-            if (!Milestone3Setup.ConfirmAndPrepare()) return;
+                return false;
+            return Milestone3Setup.ConfirmAndPrepare();
+        }
 
+        /// <summary>
+        /// Builds and saves the tutorial level and the main menu. The optional callbacks let later
+        /// milestones add to each scene before it is saved (level: scene + its UI safe area).
+        /// </summary>
+        internal static void BuildScenes(Action<Milestone3Setup.TutorialScene, RectTransform> extendLevel, Action<MenuParts> extendMenu)
+        {
             LevelCatalog catalog = LoadOrCreateCatalog();
 
             // Tutorial level = Milestone 3 level + Milestone 4 additions.
             Milestone3Setup.TutorialScene level = Milestone3Setup.BuildTutorialScene();
             CheckpointSystem checkpoints = AddJumpSectionAndCheckpoints(level);
-            AddLevelUi(level, checkpoints, catalog);
+            RectTransform levelSafeArea = AddLevelUi(level, checkpoints, catalog);
+            extendLevel?.Invoke(level, levelSafeArea);
             Milestone3Setup.SaveTutorialScene(level);
 
-            BuildMainMenuScene(catalog);
+            BuildMainMenuScene(catalog, extendMenu);
 
             // Build order: main menu first (index 0 = the scene the app starts with), then the tutorial.
             Milestone3Setup.AddSceneFirstInBuildSettings(Milestone3Setup.TutorialScenePath);
@@ -62,8 +92,6 @@ namespace EchoRun.EditorTools
             AssetDatabase.SaveAssets();
 
             EditorSceneManager.OpenScene(MainMenuScenePath);
-            Debug.Log("[Echo Run] Milestone 4 built. MainMenu is open: press Play, then Play > 1. Tutorial. " +
-                      "Escape pauses. To try touch controls in the Editor: Settings > Touch controls: ON.");
         }
 
         [MenuItem("Echo Run/Milestone 4/Delete Save File")]
@@ -86,7 +114,7 @@ namespace EchoRun.EditorTools
         /// Imports them without a dialog if missing; the import finishes after this call returns,
         /// so the user is asked to run the menu again.
         /// </summary>
-        private static bool EnsureTextMeshProResources()
+        private static bool EnsureTextMeshProResources(string rerunMenuPath)
         {
             if (AssetDatabase.FindAssets("t:TMP_Settings").Length > 0 && TMP_Settings.defaultFontAsset != null) return true;
 
@@ -98,13 +126,13 @@ namespace EchoRun.EditorTools
                 import.Invoke(null, new object[] { true, false, false });
                 EditorUtility.DisplayDialog("Echo Run setup",
                     "TextMeshPro Essential Resources are being imported (needed for UI text).\n\n" +
-                    "When the import finishes, run Echo Run > Milestone 4 > Build Menus and Tutorial Level again.", "OK");
+                    $"When the import finishes, run {rerunMenuPath.Replace("/", " > ")} again.", "OK");
             }
             else
             {
                 EditorUtility.DisplayDialog("Echo Run setup",
                     "TextMeshPro Essential Resources are missing.\n\nImport them with Window > TextMeshPro > Import TMP Essential Resources, " +
-                    "then run Echo Run > Milestone 4 > Build Menus and Tutorial Level again.", "OK");
+                    $"then run {rerunMenuPath.Replace("/", " > ")} again.", "OK");
             }
             return false;
         }
@@ -199,7 +227,7 @@ namespace EchoRun.EditorTools
 
         // ------------------------------------------------------------------ level UI
 
-        private static void AddLevelUi(Milestone3Setup.TutorialScene t, CheckpointSystem checkpoints, LevelCatalog catalog)
+        private static RectTransform AddLevelUi(Milestone3Setup.TutorialScene t, CheckpointSystem checkpoints, LevelCatalog catalog)
         {
             // Gameplay links.
             Milestone1Setup.SetFields(t.LevelController,
@@ -310,6 +338,7 @@ namespace EchoRun.EditorTools
 
             // Settings must draw above the pause panel.
             settings.transform.SetAsLastSibling();
+            return safe;
         }
 
         /// <summary>
@@ -408,7 +437,7 @@ namespace EchoRun.EditorTools
 
         // ------------------------------------------------------------------ main menu
 
-        private static void BuildMainMenuScene(LevelCatalog catalog)
+        private static void BuildMainMenuScene(LevelCatalog catalog, Action<MenuParts> extend)
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
             Camera cam = Camera.main;
@@ -477,6 +506,18 @@ namespace EchoRun.EditorTools
                 ("settingsButton", settingsButton),
                 ("quitButton", quit),
                 ("levelSelectBackButton", selectBack));
+
+            extend?.Invoke(new MenuParts
+            {
+                Canvas = canvas,
+                SafeArea = safe,
+                ButtonColumn = column,
+                PlayButton = play,
+                Menu = menu,
+                Catalog = catalog,
+            });
+            // Settings must draw above everything else in the menu.
+            settings.transform.SetAsLastSibling();
 
             EditorSceneManager.SaveScene(scene, MainMenuScenePath);
         }

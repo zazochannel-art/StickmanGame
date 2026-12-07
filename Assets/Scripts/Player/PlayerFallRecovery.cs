@@ -40,6 +40,9 @@ namespace EchoRun.Player
             _respawnRotation = rotation;
         }
 
+        public Vector3 RespawnPosition => _respawnPosition;
+        public Quaternion RespawnRotation => _respawnRotation;
+
         public void Respawn() => _motor.Teleport(_respawnPosition, _respawnRotation);
     }
 }

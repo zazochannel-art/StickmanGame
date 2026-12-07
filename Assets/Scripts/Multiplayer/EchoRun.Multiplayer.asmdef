@@ -1,0 +1,37 @@
+{
+    "name": "EchoRun.Multiplayer",
+    "rootNamespace": "EchoRun.Multiplayer",
+    "references": [
+        "EchoRun",
+        "Unity.Netcode.Runtime",
+        "Unity.Services.Core",
+        "Unity.Services.Authentication",
+        "Unity.Services.Multiplayer",
+        "Unity.InputSystem",
+        "UnityEngine.UI",
+        "Unity.TextMeshPro"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "ECHO_NETCODE",
+        "ECHO_MULTIPLAYER_SERVICES"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.netcode.gameobjects",
+            "expression": "2.0.0",
+            "define": "ECHO_NETCODE"
+        },
+        {
+            "name": "com.unity.services.multiplayer",
+            "expression": "1.0.0",
+            "define": "ECHO_MULTIPLAYER_SERVICES"
+        }
+    ],
+    "noEngineReferences": false
+}

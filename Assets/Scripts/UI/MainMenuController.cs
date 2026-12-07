@@ -21,6 +21,8 @@ namespace EchoRun.UI
         [SerializeField] private GameObject levelSelectPanel;
         [SerializeField] private LevelSelectView levelSelect;
         [SerializeField] private SettingsPanel settingsPanel;
+        [Tooltip("Optional online co-op screen (its Host/Join logic lives in the multiplayer assembly).")]
+        [SerializeField] private GameObject coopPanel;
 
         [Header("Main panel buttons")]
         [SerializeField] private Button continueButton;
@@ -28,6 +30,8 @@ namespace EchoRun.UI
         [SerializeField] private Button settingsButton;
         [SerializeField] private Button quitButton;
         [SerializeField] private Button levelSelectBackButton;
+        [SerializeField] private Button coopButton;
+        [SerializeField] private Button coopBackButton;
 
         private void Awake()
         {
@@ -45,6 +49,12 @@ namespace EchoRun.UI
                 quitButton.gameObject.SetActive(canQuit);
             }
             if (levelSelectBackButton != null) levelSelectBackButton.onClick.AddListener(ShowMain);
+            if (coopButton != null)
+            {
+                coopButton.onClick.AddListener(ShowCoop);
+                coopButton.gameObject.SetActive(coopPanel != null);
+            }
+            if (coopBackButton != null) coopBackButton.onClick.AddListener(ShowMain);
         }
 
         private void Start()
@@ -52,7 +62,9 @@ namespace EchoRun.UI
             // The menu always uses the cursor (desktop testing).
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
-            ShowMain();
+            // Back from an online game that ended unexpectedly: open the co-op screen, which shows why.
+            if (coopPanel != null && !string.IsNullOrEmpty(NetworkSessionBridge.LastDisconnectMessage)) ShowCoop();
+            else ShowMain();
         }
 
         private void Update()
@@ -61,12 +73,19 @@ namespace EchoRun.UI
             if (keyboard == null || !keyboard.escapeKey.wasPressedThisFrame) return;
             if (settingsPanel != null && settingsPanel.IsOpen) settingsPanel.Close();
             else if (levelSelectPanel != null && levelSelectPanel.activeSelf) ShowMain();
+            else if (coopPanel != null && coopPanel.activeSelf && (coopBackButton == null || coopBackButton.interactable)) ShowMain();
         }
 
         private void ShowMain()
         {
             SetPanels(main: true, select: false);
             if (continueButton != null) continueButton.gameObject.SetActive(GetContinueLevel() != null);
+        }
+
+        private void ShowCoop()
+        {
+            SetPanels(main: false, select: false);
+            if (coopPanel != null) coopPanel.SetActive(true);
         }
 
         private void ShowLevelSelect()
@@ -86,6 +105,7 @@ namespace EchoRun.UI
         {
             if (mainPanel != null) mainPanel.SetActive(main);
             if (levelSelectPanel != null) levelSelectPanel.SetActive(select);
+            if (coopPanel != null) coopPanel.SetActive(false);
         }
 
         /// <summary>The last played level if it is still in the catalog and unlocked; otherwise null.</summary>

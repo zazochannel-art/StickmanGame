@@ -12,6 +12,12 @@ namespace EchoRun.Gameplay
     {
         public static bool IsPaused { get; private set; }
 
+        /// <summary>
+        /// False during online co-op: the game cannot stop time for the other players, so pausing
+        /// only opens the menu and blocks local controls.
+        /// </summary>
+        public static bool TimeFreezeAllowed { get; set; } = true;
+
         /// <summary>Raised when <see cref="IsPaused"/> changes.</summary>
         public static event Action<bool> Changed;
 
@@ -19,8 +25,9 @@ namespace EchoRun.Gameplay
         {
             if (IsPaused == paused) return;
             IsPaused = paused;
-            Time.timeScale = paused ? 0f : 1f;
-            AudioListener.pause = paused;
+            bool freeze = paused && TimeFreezeAllowed;
+            Time.timeScale = freeze ? 0f : 1f;
+            AudioListener.pause = freeze;
             Changed?.Invoke(paused);
         }
 
@@ -36,6 +43,7 @@ namespace EchoRun.Gameplay
         private static void ResetStatics()
         {
             IsPaused = false;
+            TimeFreezeAllowed = true;
             Changed = null;
         }
     }
