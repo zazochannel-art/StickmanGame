@@ -196,8 +196,8 @@ namespace TimberHaven.EditorTools
             for (int x = 0; x < cells; x++)
                 points[x, y] = new Vector2(x + 0.15f + 0.7f * (float)rng.NextDouble(), y + 0.15f + 0.7f * (float)rng.NextDouble());
 
-            var deep = new Color(0.30f, 0.76f, 0.90f);
-            var light = new Color(0.72f, 0.94f, 1f);
+            var deep = new Color(0.38f, 0.82f, 0.90f);
+            var light = new Color(0.80f, 0.97f, 1f);
             var pixels = new Color[size * size];
             for (int py = 0; py < size; py++)
             for (int px = 0; px < size; px++)
@@ -361,7 +361,7 @@ namespace TimberHaven.EditorTools
 
         internal static void AddWater(Transform parent, Vector3 middle, Material material)
         {
-            const float size = 900f, tile = 22f;
+            const float size = 900f, tile = 14f;
             var mesh = new MeshData();
             var corners = new[] { new Vector3(-1, 0, -1), new Vector3(-1, 0, 1), new Vector3(1, 0, 1), new Vector3(1, 0, -1) };
             var indices = new int[4];

@@ -344,6 +344,10 @@ namespace TimberHaven.EditorTools
             SetNode(node, ResourceType.Stone, 3, 0.65f, 14f, 1.8f, 0.8f);
         }
 
+        /// <summary>A palette-material mesh as a child of <paramref name="parent"/> (not static: pads and buildings get switched on and off).</summary>
+        private static GameObject StyleMesh(Transform parent, string name, Vector3 localPos, MeshData mesh) =>
+            IslandStyle.CreateMeshObject(parent, name, parent.TransformPoint(localPos), mesh, s_style, false, ShadowCastingMode.On);
+
         /// <summary>Shows a style mesh under a resource node's visual (which shakes and shrinks, so not static).</summary>
         private static void NodeMesh(Transform visual, string name, MeshData mesh, float scale, float yaw)
         {
@@ -510,16 +514,16 @@ namespace TimberHaven.EditorTools
             var root = new GameObject("Sawmill").transform;
             root.position = at;
             var wood = Mat("Counter", new Color(0.71f, 0.53f, 0.35f));
-            var roof = Mat("SawmillRoof", new Color(0.8f, 0.36f, 0.26f));
 
             var building = new GameObject("Building").transform;
             building.SetParent(root, false);
-            Prim(PrimitiveType.Cube, "Base", building, new Vector3(0f, 0.6f, 1.2f), new Vector3(3f, 1.2f, 2f), wood);
-            Prim(PrimitiveType.Cube, "Roof", building, new Vector3(0f, 1.35f, 1.2f), new Vector3(3.4f, 0.2f, 2.4f), roof, false);
+            // Box collider only; the log cabin mesh is the look.
+            Prim(PrimitiveType.Cube, "Base", building, new Vector3(0f, 0.6f, 1.2f), new Vector3(3f, 1.2f, 2f), wood).GetComponent<MeshRenderer>().enabled = false;
+            StyleMesh(building, "Cabin", new Vector3(0f, 0f, 1.2f), CampScenery.LogCabin(3f, 2f, 1.2f, 0.25f, false, Swatch.MushroomRed));
             // The pivot spins around its Z axis; the disc inside is tipped so it faces the camera.
             var bladePivot = new GameObject("BladePivot").transform;
             bladePivot.SetParent(building, false);
-            bladePivot.localPosition = new Vector3(0f, 1.25f, 0.05f);
+            bladePivot.localPosition = new Vector3(0f, 1.25f, -0.3f);
             var disc = Prim(PrimitiveType.Cylinder, "Blade", bladePivot, Vector3.zero, new Vector3(1.1f, 0.03f, 1.1f), Mat("Steel", new Color(0.8f, 0.82f, 0.86f)), false);
             disc.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             Prim(PrimitiveType.Cube, "Tooth", bladePivot, new Vector3(0f, 0.5f, -0.02f), new Vector3(0.12f, 0.15f, 0.05f), Mat("FenceDark", new Color(0.55f, 0.32f, 0.18f)), false);
@@ -548,6 +552,7 @@ namespace TimberHaven.EditorTools
             inPad.SetParent(root, false);
             inPad.localPosition = new Vector3(-2.6f, 0f, -1f);
             Prim(PrimitiveType.Cube, "Pad", inPad, new Vector3(0f, 0.03f, 0f), new Vector3(2f, 0.06f, 2f), Mat("InPad", new Color(0.55f, 0.4f, 0.25f)), false);
+            StyleMesh(inPad, "Frame", Vector3.zero, CampScenery.PadFrame(2f));
             Label(inPad, "LOGS IN", new Vector3(0f, 0.1f, -0.2f), cam, 3.5f);
             var input = inPad.gameObject.AddComponent<SawmillInput>();
             SetField(input, "sawmill", mill);
@@ -558,6 +563,7 @@ namespace TimberHaven.EditorTools
             outPad.SetParent(root, false);
             outPad.localPosition = new Vector3(2.6f, 0f, -1f);
             Prim(PrimitiveType.Cube, "Pad", outPad, new Vector3(0f, 0.03f, 0f), new Vector3(2f, 0.06f, 2f), Mat("OutPad", new Color(0.85f, 0.7f, 0.45f)), false);
+            StyleMesh(outPad, "Frame", Vector3.zero, CampScenery.PadFrame(2f));
             Label(outPad, "PLANKS", new Vector3(0f, 0.1f, -0.2f), cam, 3.5f);
             var output = outPad.gameObject.AddComponent<SawmillOutput>();
             SetField(output, "sawmill", mill);
@@ -586,6 +592,7 @@ namespace TimberHaven.EditorTools
         private static TMP_Text PadBase(Transform root, Material padMat, Transform cam, out Transform bar)
         {
             Prim(PrimitiveType.Cube, "Pad", root, new Vector3(0f, 0.03f, 0f), new Vector3(2.4f, 0.06f, 2.4f), padMat, false);
+            StyleMesh(root, "Frame", Vector3.zero, CampScenery.PadFrame(2.4f));
             Prim(PrimitiveType.Cube, "BarBack", root, new Vector3(0f, 0.07f, -1.0f), new Vector3(2.2f, 0.04f, 0.25f), Mat("BarBack", new Color(0.12f, 0.12f, 0.14f)), false);
             // bar sits on the left edge, so scaling it on X grows the fill to the right.
             bar = new GameObject("Bar").transform;
@@ -600,8 +607,10 @@ namespace TimberHaven.EditorTools
             var root = new GameObject("Market").transform;
             root.position = at;
             Prim(PrimitiveType.Cube, "Pad", root, new Vector3(0f, 0.03f, 0f), new Vector3(3f, 0.06f, 3f), Mat("MarketPad", new Color(0.9f, 0.74f, 0.42f)), false);
-            Prim(PrimitiveType.Cube, "Counter", root, new Vector3(0f, 0.5f, 2.1f), new Vector3(3f, 1f, 0.8f), Mat("Counter", new Color(0.71f, 0.53f, 0.35f)));
-            Prim(PrimitiveType.Cube, "Awning", root, new Vector3(0f, 2.1f, 2.1f), new Vector3(3.4f, 0.15f, 1.3f), Mat("Awning", new Color(0.9f, 0.3f, 0.25f)), false);
+            StyleMesh(root, "Frame", Vector3.zero, CampScenery.PadFrame(3f));
+            // Box collider only for the counter; the stall mesh is the look.
+            Prim(PrimitiveType.Cube, "Counter", root, new Vector3(0f, 0.5f, 2.1f), new Vector3(3f, 1f, 0.8f), Mat("Counter", new Color(0.71f, 0.53f, 0.35f))).GetComponent<MeshRenderer>().enabled = false;
+            StyleMesh(root, "Stall", Vector3.zero, CampScenery.MarketStall(2.1f));
             var pile = new GameObject("Pile").transform;
             pile.SetParent(root, false);
             pile.localPosition = new Vector3(0f, 1.05f, 2.1f);
@@ -687,11 +696,9 @@ namespace TimberHaven.EditorTools
             // Hut where helpers come from.
             var hut = new GameObject("HelperHut").transform;
             hut.position = hutAt;
-            Prim(PrimitiveType.Cube, "Walls", hut, new Vector3(0f, 0.8f, 0f), new Vector3(2.4f, 1.6f, 2.2f), Mat("HutWalls", new Color(0.82f, 0.68f, 0.5f)));
-            var roof = Prim(PrimitiveType.Cube, "Roof", hut, new Vector3(0f, 1.9f, 0f), new Vector3(1.9f, 1.9f, 2.4f), Mat("HutRoof", new Color(0.75f, 0.3f, 0.2f)), false);
-            roof.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-            roof.transform.localScale = new Vector3(1.75f, 1.75f, 2.4f);
-            Prim(PrimitiveType.Cube, "Door", hut, new Vector3(1.21f, 0.55f, 0f), new Vector3(0.05f, 1.1f, 0.7f), Mat("FenceDark", new Color(0.55f, 0.32f, 0.18f)), false);
+            // Box collider only; a log cabin with a mossy roof and a door facing the pads is the look.
+            Prim(PrimitiveType.Cube, "Walls", hut, new Vector3(0f, 0.8f, 0f), new Vector3(2.4f, 1.6f, 2.2f), Mat("HutWalls", new Color(0.82f, 0.68f, 0.5f))).GetComponent<MeshRenderer>().enabled = false;
+            StyleMesh(hut, "Cabin", Vector3.zero, CampScenery.LogCabin(2.4f, 2.2f, 1.6f, 0.35f, true, Swatch.GrassSide));
             var spawn = new GameObject("SpawnPoint").transform;
             spawn.SetParent(hut, false);
             spawn.localPosition = new Vector3(1.9f, 0f, 0f);

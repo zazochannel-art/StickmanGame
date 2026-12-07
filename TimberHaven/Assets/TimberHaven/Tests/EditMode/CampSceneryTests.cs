@@ -62,5 +62,48 @@ namespace TimberHaven.Tests
             Assert.That(CampLayout.GroveOpeningX - half, Is.GreaterThanOrEqualTo(Mathf.Max(CampLayout.Camp.x, CampLayout.Grove.x)));
             Assert.That(CampLayout.GroveOpeningX + half, Is.LessThanOrEqualTo(Mathf.Min(CampLayout.Camp.z, CampLayout.Grove.z)));
         }
+        private static void AssertValid(MeshData mesh)
+        {
+            Assert.Greater(mesh.VertexCount, 0);
+            Assert.AreEqual(0, mesh.Triangles.Count % 3);
+            Assert.AreEqual(mesh.VertexCount, mesh.Normals.Count);
+            Assert.AreEqual(mesh.VertexCount, mesh.Uvs.Count);
+            foreach (int index in mesh.Triangles) Assert.That(index, Is.InRange(0, mesh.VertexCount - 1));
+            foreach (Vector3 n in mesh.Normals) Assert.AreEqual(1f, n.magnitude, 1e-3f);
+        }
+
+        [Test]
+        public void Buildings_AreValidMeshes_AndFitTheirColliders()
+        {
+            MeshData hut = CampScenery.LogCabin(2.4f, 2.2f, 1.6f, 0.35f, true, Swatch.GrassSide);
+            MeshData mill = CampScenery.LogCabin(3f, 2f, 1.2f, 0.25f, false, Swatch.MushroomRed);
+            MeshData stall = CampScenery.MarketStall(2.1f);
+            MeshData frame = CampScenery.PadFrame(2.4f);
+            foreach (MeshData m in new[] { hut, mill, stall, frame }) AssertValid(m);
+
+            // Nothing hangs much past the collider footprint (logs and eaves may stick out a little).
+            foreach (Vector3 p in hut.Vertices)
+            {
+                Assert.That(p.x, Is.InRange(-1.2f - 0.55f, 1.2f + 0.55f));
+                Assert.That(p.z, Is.InRange(-1.1f - 0.55f, 1.1f + 0.55f));
+                Assert.That(p.y, Is.InRange(-0.01f, 1.6f + 1.3f));
+            }
+            // The market pile sits on the counter top at y = 1.05.
+            float counterTop = float.MinValue;
+            foreach (Vector3 p in stall.Vertices)
+                if (System.Math.Abs(p.x) < 1.7f && System.Math.Abs(p.z - 2.1f) < 0.55f && p.y < 1.5f) counterTop = System.Math.Max(counterTop, p.y);
+            Assert.AreEqual(1f, counterTop, 0.01f);
+        }
+
+        [Test]
+        public void CabinRoof_CoversTheWalls()
+        {
+            MeshData mill = CampScenery.LogCabin(3f, 2f, 1.2f, 0.25f, false, Swatch.MushroomRed);
+            float top = float.MinValue, front = float.MaxValue;
+            foreach (Vector3 p in mill.Vertices) { top = System.Math.Max(top, p.y); front = System.Math.Min(front, p.z); }
+            Assert.Greater(top, 1.2f + 0.5f);
+            // Eaves reach past the front wall logs (radius 0.15) by the overhang.
+            Assert.Less(front, -1f - 0.15f);
+        }
     }
 }
