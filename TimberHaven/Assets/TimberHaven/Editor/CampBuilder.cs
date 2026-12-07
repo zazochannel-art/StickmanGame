@@ -4,6 +4,7 @@ using TimberHaven.CameraRig;
 using TimberHaven.Audio;
 using TimberHaven.Economy;
 using TimberHaven.Fx;
+using TimberHaven.Guide;
 using TimberHaven.Helpers;
 using TimberHaven.Items;
 using TimberHaven.Player;
@@ -183,6 +184,7 @@ namespace TimberHaven.EditorTools
                 BuildDoorway("GroveDoorway", new Vector3(2f, 0f, 10.6f), new Vector3(2f, 0f, g.y + 1.6f), new Vector2(g.x, g.y), new Vector2(g.z, g.w)),
             };
             BuildHelpers(new Vector3(-9.6f, 0f, -2f), market, doorways, player, cam.transform);
+            BuildGuide(player, market, hud.transform);
 
             BuildScenery(scenery, style, keepClear, sawmill.transform);
 
@@ -726,6 +728,25 @@ namespace TimberHaven.EditorTools
 
             BuildUpgradePad(UpgradeIds.Helpers, hutAt + new Vector3(3.5f, 0f, -0.5f), player, cam);
             BuildUpgradePad(UpgradeIds.HelperBag, hutAt + new Vector3(7f, 0f, -0.5f), player, cam);
+        }
+
+        /// <summary>Beginner guide: objective line under the backpack count, bouncing arrow, ground arrow.</summary>
+        private static void BuildGuide(CarryStack player, SellZone market, Transform hud)
+        {
+            var guide = new GameObject("Guide").AddComponent<BeginnerGuide>();
+            var marker = IslandStyle.CreateMeshObject(guide.transform, "Marker", new Vector3(0f, 3f, 0f), CampScenery.GuideMarker(), s_style, false, ShadowCastingMode.Off);
+            var pointer = IslandStyle.CreateMeshObject(guide.transform, "Pointer", Vector3.zero, CampScenery.GroundArrow(), s_style, false, ShadowCastingMode.Off);
+            Transform safe = hud.Find("SafeArea");
+            if (safe == null) safe = hud;
+            var text = Text("Objective", safe, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -230f), new Vector2(980f, 80f), 44f, TextAlignmentOptions.Center);
+            text.color = new Color(1f, 0.92f, 0.55f);
+            text.outlineWidth = 0.22f;
+            text.outlineColor = new Color32(40, 25, 10, 255);
+            SetField(guide, "player", player);
+            SetField(guide, "market", market);
+            SetField(guide, "marker", marker.transform);
+            SetField(guide, "pointer", pointer.transform);
+            SetField(guide, "objective", text);
         }
 
         private static Doorway BuildDoorway(string name, Vector3 campSide, Vector3 areaSide, Vector2 areaMin, Vector2 areaMax)

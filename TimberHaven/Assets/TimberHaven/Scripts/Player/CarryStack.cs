@@ -82,6 +82,14 @@ namespace TimberHaven.Player
             return false;
         }
 
+        /// <summary>Total value of the carried items, priced by <paramref name="priceOf"/>.</summary>
+        public int ValueOf(Func<ResourceType, int> priceOf)
+        {
+            int total = 0;
+            for (int i = 0; i < _items.Count; i++) total += priceOf(_items[i].Type);
+            return total;
+        }
+
         /// <summary>
         /// Removes the highest item of one type, wherever it is in the pile; the items above drop down.
         /// The caller owns it afterwards.

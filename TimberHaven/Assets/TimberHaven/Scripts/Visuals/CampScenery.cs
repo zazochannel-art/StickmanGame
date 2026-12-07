@@ -200,6 +200,54 @@ namespace TimberHaven.Visuals
             return mesh;
         }
 
+        // ------------------------------------------------------------------ guide
+
+        /// <summary>Chunky yellow arrow pointing down, its tip at the origin, about 1.6 m tall.</summary>
+        public static MeshData GuideMarker()
+        {
+            var mesh = new MeshData();
+            StyleGeometry.Box(mesh, new Vector3(0f, 1.15f, 0f), new Vector3(0.38f, 0.9f, 0.38f), Swatch.Flag);
+            // Four-sided head: tip at the origin, square base at y = 0.7.
+            const float h = 0.7f, w = 0.42f;
+            var tip = Vector3.zero;
+            Vector3[] b = { new Vector3(-w, h, -w), new Vector3(w, h, -w), new Vector3(w, h, w), new Vector3(-w, h, w) };
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 p0 = b[i], p1 = b[(i + 1) % 4];
+                Vector3 n = Vector3.Cross(p1 - p0, tip - p0).normalized;
+                Vector3 outward = (p0 + p1) * 0.5f;
+                outward.y = 0f;
+                if (Vector3.Dot(n, outward) < 0f) n = -n;
+                mesh.Triangle(mesh.Add(p0, n, Swatch.Flag), mesh.Add(p1, n, Swatch.Flag), mesh.Add(tip, n, Swatch.Flag), n);
+            }
+            int[] top = new int[4];
+            for (int i = 0; i < 4; i++) top[i] = mesh.Add(b[i], Vector3.up, Swatch.FlowerYellow);
+            mesh.Quad(top[0], top[1], top[2], top[3]);
+            return mesh;
+        }
+
+        /// <summary>Flat yellow arrow lying on the ground, pointing along +Z, centred on the origin, about 1 m long.</summary>
+        public static MeshData GroundArrow()
+        {
+            var mesh = new MeshData();
+            const float t = 0.06f;
+            StyleGeometry.Box(mesh, new Vector3(0f, t * 0.5f, -0.2f), new Vector3(0.28f, t, 0.6f), Swatch.Flag);
+            // Head: a flat triangular prism.
+            Vector3 l = new Vector3(-0.38f, 0f, 0.1f), r = new Vector3(0.38f, 0f, 0.1f), f = new Vector3(0f, 0f, 0.55f);
+            var up = Vector3.up * t;
+            mesh.Triangle(mesh.Add(l + up, Vector3.up, Swatch.Flag), mesh.Add(r + up, Vector3.up, Swatch.Flag), mesh.Add(f + up, Vector3.up, Swatch.Flag), Vector3.up);
+            Vector3[] ring = { l, f, r };
+            for (int i = 0; i < 3; i++)
+            {
+                Vector3 a = ring[i], c = ring[(i + 1) % 3];
+                Vector3 n = Vector3.Cross(Vector3.up, c - a).normalized;
+                if (Vector3.Dot(n, (a + c) * 0.5f - new Vector3(0f, 0f, 0.25f)) < 0f) n = -n;
+                int i0 = mesh.Add(a, n, Swatch.Flag), i1 = mesh.Add(c, n, Swatch.Flag), i2 = mesh.Add(c + up, n, Swatch.Flag), i3 = mesh.Add(a + up, n, Swatch.Flag);
+                mesh.Quad(i0, i1, i2, i3);
+            }
+            return mesh;
+        }
+
         private static float Sag(float t) => 0.14f * 4f * t * (1f - t);
     }
 }

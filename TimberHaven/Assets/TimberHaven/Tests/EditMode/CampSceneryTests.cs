@@ -105,5 +105,16 @@ namespace TimberHaven.Tests
             // Eaves reach past the front wall logs (radius 0.15) by the overhang.
             Assert.Less(front, -1f - 0.15f);
         }
+        [Test]
+        public void GuideArrows_AreValidMeshes()
+        {
+            MeshData marker = CampScenery.GuideMarker();
+            MeshData ground = CampScenery.GroundArrow();
+            AssertValid(marker);
+            AssertValid(ground);
+            // The marker's tip is its lowest point, at the origin; the ground arrow stays flat.
+            foreach (Vector3 p in marker.Vertices) Assert.GreaterOrEqual(p.y, -1e-4f);
+            foreach (Vector3 p in ground.Vertices) Assert.That(p.y, Is.InRange(-1e-4f, 0.07f));
+        }
     }
 }
