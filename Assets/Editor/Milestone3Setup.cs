@@ -31,10 +31,35 @@ namespace EchoRun.EditorTools
             public Material Platform, Start, PlateBase, PlateIdle, PlatePressed, Bridge, Door, Goal, GoalReached, Echo;
         }
 
+        /// <summary>Objects of the generated tutorial scene that later milestones extend.</summary>
+        internal struct TutorialScene
+        {
+            public Scene Scene;
+            public GameObject Player;
+            public Transform Level;
+            public GameObject Systems;
+            public LevelController LevelController;
+            public EchoManager EchoManager;
+            public Unity.Cinemachine.CinemachineInputAxisController AxisController;
+            public LevelGoal Goal;
+            public PressurePlate Plate;
+        }
+
         [MenuItem("Echo Run/Milestone 3/Build Tutorial Level")]
         public static void BuildTutorialLevel()
         {
-            if (!Milestone1Setup.ValidateEnvironment(showSuccessDialog: false)) return;
+            if (!ConfirmAndPrepare()) return;
+            TutorialScene built = BuildTutorialScene();
+            SaveTutorialScene(built);
+            Selection.activeGameObject = built.Plate.gameObject;
+            Debug.Log("[Echo Run] Tutorial level created. Solve it: E (record) -> jump onto the plate -> E (stop). " +
+                      "You return to the start, the blue Echo walks to the plate, the bridge extends and the door opens. Cross to the goal. R restarts.");
+        }
+
+        /// <summary>Checks Milestone 1/2 setup, asks before replacing the scene and saves open scenes. False = stop.</summary>
+        internal static bool ConfirmAndPrepare()
+        {
+            if (!Milestone1Setup.ValidateEnvironment(showSuccessDialog: false)) return false;
 
             var playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Milestone1Setup.PlayerPrefabPath);
             var echoPrefab = AssetDatabase.LoadAssetAtPath<EchoPlayback>(Milestone2Setup.EchoPrefabPath);
@@ -43,7 +68,7 @@ namespace EchoRun.EditorTools
             {
                 EditorUtility.DisplayDialog("Echo Run setup",
                     "Run Echo Run > Milestone 1 > Build Player and Test Scene and then Echo Run > Milestone 2 > Add Echo System first.", "OK");
-                return;
+                return false;
             }
 
             InputActionReference look = Milestone2Setup.FindAction("Player/Look");
@@ -54,14 +79,26 @@ namespace EchoRun.EditorTools
             {
                 EditorUtility.DisplayDialog("Echo Run setup",
                     $"Actions Player/Look, Player/Echo, Player/DeleteEcho and Player/Restart must exist in {Milestone1Setup.InputActionsPath}.", "OK");
-                return;
+                return false;
             }
 
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(TutorialScenePath) != null &&
                 !EditorUtility.DisplayDialog("Echo Run setup", $"{TutorialScenePath} already exists. Replace it?", "Replace", "Cancel"))
-                return;
+                return false;
 
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            return EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo();
+        }
+
+        /// <summary>Creates the tutorial scene in memory (not saved). Call <see cref="ConfirmAndPrepare"/> first.</summary>
+        internal static TutorialScene BuildTutorialScene()
+        {
+            var playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Milestone1Setup.PlayerPrefabPath);
+            var echoPrefab = AssetDatabase.LoadAssetAtPath<EchoPlayback>(Milestone2Setup.EchoPrefabPath);
+            var echoSettings = AssetDatabase.LoadAssetAtPath<EchoSettings>(Milestone2Setup.EchoSettingsPath);
+            InputActionReference look = Milestone2Setup.FindAction("Player/Look");
+            InputActionReference echoAction = Milestone2Setup.FindAction("Player/Echo");
+            InputActionReference deleteAction = Milestone2Setup.FindAction("Player/DeleteEcho");
+            InputActionReference restartAction = Milestone2Setup.FindAction("Player/Restart");
 
             LevelMaterials mats = CreateMaterials();
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
@@ -126,15 +163,27 @@ namespace EchoRun.EditorTools
             so.FindProperty("levelId").stringValue = "L01_Tutorial";
             so.ApplyModifiedPropertiesWithoutUndo();
 
-            CreateGoal(level, new Vector3(0f, 0f, 21f), levelController, mats);
+            LevelGoal goal = CreateGoal(level, new Vector3(0f, 0f, 21f), levelController, mats);
 
-            // ---------------------------------------------------------------- save
-            EditorSceneManager.SaveScene(scene, TutorialScenePath);
+            return new TutorialScene
+            {
+                Scene = scene,
+                Player = player,
+                Level = level,
+                Systems = systems,
+                LevelController = levelController,
+                EchoManager = echoManager,
+                AxisController = axisController,
+                Goal = goal,
+                Plate = plate,
+            };
+        }
+
+        internal static void SaveTutorialScene(TutorialScene built)
+        {
+            EditorSceneManager.SaveScene(built.Scene, TutorialScenePath);
             AddSceneFirstInBuildSettings(TutorialScenePath);
             AssetDatabase.SaveAssets();
-            Selection.activeGameObject = plate.gameObject;
-            Debug.Log("[Echo Run] Tutorial level created. Solve it: E (record) -> jump onto the plate -> E (stop). " +
-                      "You return to the start, the blue Echo walks to the plate, the bridge extends and the door opens. Cross to the goal. R restarts.");
         }
 
         // ------------------------------------------------------------------ pieces
@@ -232,7 +281,7 @@ namespace EchoRun.EditorTools
             return door;
         }
 
-        private static void CreateGoal(Transform parent, Vector3 position, LevelController level, LevelMaterials m)
+        private static LevelGoal CreateGoal(Transform parent, Vector3 position, LevelController level, LevelMaterials m)
         {
             var root = new GameObject("Goal");
             root.transform.SetParent(parent, false);
@@ -255,6 +304,7 @@ namespace EchoRun.EditorTools
                 ("level", level),
                 ("beacon", beacon.GetComponent<MeshRenderer>()),
                 ("reachedMaterial", m.GoalReached));
+            return goal;
         }
 
         // ------------------------------------------------------------------ helpers
@@ -283,7 +333,7 @@ namespace EchoRun.EditorTools
             return result;
         }
 
-        private static void AddSceneFirstInBuildSettings(string path)
+        internal static void AddSceneFirstInBuildSettings(string path)
         {
             var scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
             scenes.RemoveAll(s => s.path == path);
