@@ -29,7 +29,7 @@ Prices, sawmill speed and limits are in `GameBalance.asset` (Unlocks, Sawmill se
 ## Update an existing project
 
 1. Pull the branch.
-2. Delete `Assets/TimberHaven/Generated/GameBalance.asset` so the new defaults (unlocks, plank price, sawmill) are created. Or fill the new fields in by hand.
+2. Nothing to do for `GameBalance.asset`: since Milestone 3 the builder adds missing upgrades and unlocks to an existing asset and keeps your values. (If plank price or sawmill numbers show 0, type them in: 6, 1.2, 30, 30.)
 3. Run **Timber Haven > Build Camp Scene** again.
 4. Optional: **Timber Haven > Reset Save Data** to start from zero coins.
 

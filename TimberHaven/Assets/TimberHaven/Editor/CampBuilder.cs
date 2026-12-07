@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using TimberHaven.CameraRig;
 using TimberHaven.Economy;
+using TimberHaven.Helpers;
 using TimberHaven.Items;
 using TimberHaven.Player;
 using TimberHaven.Save;
@@ -96,7 +97,7 @@ namespace TimberHaven.EditorTools
             for (float z = 2.5f; z <= 8.6f; z += 3f)
                 AutumnTree(campTrees, new Vector3(x + (i % 2) * 0.6f, 0f, z), i++);
 
-            BuildMarket(new Vector3(-6f, 0f, -7.5f), player, cam.transform);
+            var market = BuildMarket(new Vector3(-6f, 0f, -7.5f), player, cam.transform);
             BuildUpgradePad(UpgradeIds.Capacity, new Vector3(2f, 0f, -8.5f), player, cam.transform);
             BuildUpgradePad(UpgradeIds.Speed, new Vector3(5.5f, 0f, -8.5f), player, cam.transform);
             BuildUpgradePad(UpgradeIds.Tool, new Vector3(9f, 0f, -8.5f), player, cam.transform);
@@ -123,6 +124,14 @@ namespace TimberHaven.EditorTools
                 new[] { sawmill }, new GameObject[0]);
             BuildUnlockPad(UnlockIds.PineGrove, new Vector3(2f, 0f, 9.8f), player, cam.transform,
                 new[] { grove.gameObject }, new[] { northGate, groveSign });
+
+            // ---- Helpers: hut on the west side, hire and bag pads next to it, doorways for their routes.
+            var doorways = new[]
+            {
+                BuildDoorway("QuarryDoorway", new Vector3(10.6f, 0f, 2f), new Vector3(13.6f, 0f, 2f), new Vector2(12f, -6f), new Vector2(28f, 10f)),
+                BuildDoorway("GroveDoorway", new Vector3(2f, 0f, 10.6f), new Vector3(2f, 0f, 13.6f), new Vector2(-12f, 12f), new Vector2(4f, 26f)),
+            };
+            BuildHelpers(new Vector3(-9.6f, 0f, -2f), market, doorways, player, cam.transform);
 
             quarry.gameObject.SetActive(false);
             grove.gameObject.SetActive(false);
@@ -388,7 +397,7 @@ namespace TimberHaven.EditorTools
             return Label(root, "", new Vector3(0f, 0.1f, 0.2f), cam, 4.5f);
         }
 
-        private static void BuildMarket(Vector3 at, CarryStack player, Transform cam)
+        private static SellZone BuildMarket(Vector3 at, CarryStack player, Transform cam)
         {
             var root = new GameObject("Market").transform;
             root.position = at;
@@ -405,6 +414,7 @@ namespace TimberHaven.EditorTools
             SetField(zone, "radius", 1.5f);
             SetField(zone, "player", player);
             SetField(zone, "pile", pile);
+            return zone;
         }
 
         private static void BuildUpgradePad(string id, Vector3 at, CarryStack player, Transform cam)
@@ -425,35 +435,14 @@ namespace TimberHaven.EditorTools
         private static CarryStack BuildPlayer(VirtualJoystick joystick, Transform cam)
         {
             var go = new GameObject("Player");
-            go.transform.position = new Vector3(0f, 0.05f, -2f);
+            go.transform.position = new Vector3(0f, 0.05f, -4f);
             var cc = go.AddComponent<CharacterController>();
             cc.height = 1.7f;
             cc.radius = 0.35f;
             cc.center = new Vector3(0f, 0.85f, 0f);
             cc.stepOffset = 0.3f;
 
-            var ink = Mat("Stickman", new Color(0.1f, 0.1f, 0.12f));
-            var visual = new GameObject("Visual").transform;
-            visual.SetParent(go.transform, false);
-            Prim(PrimitiveType.Sphere, "Head", visual, new Vector3(0f, 1.5f, 0f), Vector3.one * 0.38f, ink, false);
-            Prim(PrimitiveType.Capsule, "Body", visual, new Vector3(0f, 1.02f, 0f), new Vector3(0.12f, 0.3f, 0.12f), ink, false);
-            Limb(visual, "LegL", new Vector3(-0.1f, 0.38f, 0f), 8f, ink);
-            Limb(visual, "LegR", new Vector3(0.1f, 0.38f, 0f), -8f, ink);
-            Limb(visual, "ArmL", new Vector3(-0.2f, 1.05f, 0f), 25f, ink);
-
-            // Right arm holds the axe and swings on hits.
-            var toolPivot = new GameObject("ToolPivot").transform;
-            toolPivot.SetParent(visual, false);
-            toolPivot.localPosition = new Vector3(0.22f, 1.25f, 0.05f);
-            Prim(PrimitiveType.Capsule, "ArmR", toolPivot, new Vector3(0.05f, -0.22f, 0.05f), new Vector3(0.09f, 0.22f, 0.09f), ink, false);
-            Prim(PrimitiveType.Cube, "Handle", toolPivot, new Vector3(0.08f, -0.35f, 0.3f), new Vector3(0.06f, 0.06f, 0.5f), Mat("Trunk", new Color(0.45f, 0.3f, 0.18f)), false);
-            Prim(PrimitiveType.Cube, "Blade", toolPivot, new Vector3(0.08f, -0.28f, 0.52f), new Vector3(0.04f, 0.22f, 0.14f), Mat("Steel", new Color(0.8f, 0.82f, 0.86f)), false);
-
-            // Backpack frame and the anchor the pile stands on.
-            Prim(PrimitiveType.Cube, "Backpack", visual, new Vector3(0f, 1.05f, -0.22f), new Vector3(0.4f, 0.5f, 0.2f), Mat("Backpack", new Color(0.25f, 0.45f, 0.75f)), false);
-            var anchor = new GameObject("StackAnchor").transform;
-            anchor.SetParent(visual, false);
-            anchor.localPosition = new Vector3(0f, 1.35f, -0.32f);
+            var visual = Stickman(go.transform, Mat("Stickman", new Color(0.1f, 0.1f, 0.12f)), Mat("Backpack", new Color(0.25f, 0.45f, 0.75f)), out var toolPivot, out var anchor);
 
             var mover = go.AddComponent<PlayerMover>();
             SetField(mover, "joystick", joystick);
@@ -468,6 +457,87 @@ namespace TimberHaven.EditorTools
             SetField(harvester, "stack", stack);
             SetField(harvester, "toolPivot", toolPivot);
             return stack;
+        }
+
+        /// <summary>Stickman body built from primitives: head, body, legs, left arm, an axe arm that swings, and a pack.</summary>
+        private static Transform Stickman(Transform root, Material ink, Material pack, out Transform toolPivot, out Transform anchor)
+        {
+            var visual = new GameObject("Visual").transform;
+            visual.SetParent(root, false);
+            Prim(PrimitiveType.Sphere, "Head", visual, new Vector3(0f, 1.5f, 0f), Vector3.one * 0.38f, ink, false);
+            Prim(PrimitiveType.Capsule, "Body", visual, new Vector3(0f, 1.02f, 0f), new Vector3(0.12f, 0.3f, 0.12f), ink, false);
+            Limb(visual, "LegL", new Vector3(-0.1f, 0.38f, 0f), 8f, ink);
+            Limb(visual, "LegR", new Vector3(0.1f, 0.38f, 0f), -8f, ink);
+            Limb(visual, "ArmL", new Vector3(-0.2f, 1.05f, 0f), 25f, ink);
+
+            toolPivot = new GameObject("ToolPivot").transform;
+            toolPivot.SetParent(visual, false);
+            toolPivot.localPosition = new Vector3(0.22f, 1.25f, 0.05f);
+            Prim(PrimitiveType.Capsule, "ArmR", toolPivot, new Vector3(0.05f, -0.22f, 0.05f), new Vector3(0.09f, 0.22f, 0.09f), ink, false);
+            Prim(PrimitiveType.Cube, "Handle", toolPivot, new Vector3(0.08f, -0.35f, 0.3f), new Vector3(0.06f, 0.06f, 0.5f), Mat("Trunk", new Color(0.45f, 0.3f, 0.18f)), false);
+            Prim(PrimitiveType.Cube, "Blade", toolPivot, new Vector3(0.08f, -0.28f, 0.52f), new Vector3(0.04f, 0.22f, 0.14f), Mat("Steel", new Color(0.8f, 0.82f, 0.86f)), false);
+
+            Prim(PrimitiveType.Cube, "Backpack", visual, new Vector3(0f, 1.05f, -0.22f), new Vector3(0.4f, 0.5f, 0.2f), pack, false);
+            anchor = new GameObject("StackAnchor").transform;
+            anchor.SetParent(visual, false);
+            anchor.localPosition = new Vector3(0f, 1.35f, -0.32f);
+            return visual;
+        }
+
+        private static void BuildHelpers(Vector3 hutAt, SellZone market, Doorway[] doorways, CarryStack player, Transform cam)
+        {
+            // Hut where helpers come from.
+            var hut = new GameObject("HelperHut").transform;
+            hut.position = hutAt;
+            Prim(PrimitiveType.Cube, "Walls", hut, new Vector3(0f, 0.8f, 0f), new Vector3(2.4f, 1.6f, 2.2f), Mat("HutWalls", new Color(0.82f, 0.68f, 0.5f)));
+            var roof = Prim(PrimitiveType.Cube, "Roof", hut, new Vector3(0f, 1.9f, 0f), new Vector3(1.9f, 1.9f, 2.4f), Mat("HutRoof", new Color(0.75f, 0.3f, 0.2f)), false);
+            roof.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            roof.transform.localScale = new Vector3(1.75f, 1.75f, 2.4f);
+            Prim(PrimitiveType.Cube, "Door", hut, new Vector3(1.21f, 0.55f, 0f), new Vector3(0.05f, 1.1f, 0.7f), Mat("FenceDark", new Color(0.55f, 0.32f, 0.18f)), false);
+            var spawn = new GameObject("SpawnPoint").transform;
+            spawn.SetParent(hut, false);
+            spawn.localPosition = new Vector3(1.9f, 0f, 0f);
+
+            // Helper template: the same stickman with an orange pack, no collider so helpers never block anyone.
+            var manager = new GameObject("Helpers").AddComponent<HelperManager>();
+            var tmpl = new GameObject("HelperTemplate");
+            tmpl.transform.SetParent(manager.transform, false);
+            var visual = Stickman(tmpl.transform, Mat("HelperInk", new Color(0.2f, 0.18f, 0.16f)), Mat("HelperPack", new Color(0.95f, 0.55f, 0.15f)), out var tool, out var anchor);
+            Prim(PrimitiveType.Cylinder, "Hat", visual, new Vector3(0f, 1.72f, 0f), new Vector3(0.42f, 0.04f, 0.42f), Mat("HelperPack", new Color(0.95f, 0.55f, 0.15f)), false);
+            var helper = tmpl.AddComponent<Helper>();
+            SetField(helper, "stackAnchor", anchor);
+            SetField(helper, "visual", visual);
+            SetField(helper, "toolPivot", tool);
+
+            SetField(manager, "template", helper);
+            SetField(manager, "spawnPoint", spawn);
+            SetField(manager, "market", market);
+            var so = new SerializedObject(manager);
+            var arr = so.FindProperty("doorways");
+            arr.arraySize = doorways.Length;
+            for (int i = 0; i < doorways.Length; i++) arr.GetArrayElementAtIndex(i).objectReferenceValue = doorways[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
+            tmpl.SetActive(false);
+
+            BuildUpgradePad(UpgradeIds.Helpers, hutAt + new Vector3(3.5f, 0f, -0.5f), player, cam);
+            BuildUpgradePad(UpgradeIds.HelperBag, hutAt + new Vector3(7f, 0f, -0.5f), player, cam);
+        }
+
+        private static Doorway BuildDoorway(string name, Vector3 campSide, Vector3 areaSide, Vector2 areaMin, Vector2 areaMax)
+        {
+            var d = new GameObject(name).AddComponent<Doorway>();
+            d.transform.position = (campSide + areaSide) * 0.5f;
+            var a = new GameObject("CampSide").transform;
+            a.SetParent(d.transform, false);
+            a.position = campSide;
+            var b = new GameObject("AreaSide").transform;
+            b.SetParent(d.transform, false);
+            b.position = areaSide;
+            SetField(d, "campSide", a);
+            SetField(d, "areaSide", b);
+            SetField(d, "areaMin", areaMin);
+            SetField(d, "areaMax", areaMax);
+            return d;
         }
 
         private static void Limb(Transform parent, string name, Vector3 pos, float tiltZ, Material m)
@@ -670,7 +740,12 @@ namespace TimberHaven.EditorTools
         private static GameBalance LoadOrCreateBalance()
         {
             var balance = AssetDatabase.LoadAssetAtPath<GameBalance>(BalancePath);
-            if (balance != null) return balance;
+            if (balance != null)
+            {
+                // Older assets get the new upgrades and unlocks; tuned values stay.
+                if (balance.AddMissingDefaults()) EditorUtility.SetDirty(balance);
+                return balance;
+            }
             balance = ScriptableObject.CreateInstance<GameBalance>();
             AssetDatabase.CreateAsset(balance, BalancePath);
             return balance;
@@ -692,6 +767,7 @@ namespace TimberHaven.EditorTools
                 case float f: p.floatValue = f; break;
                 case string s: p.stringValue = s; break;
                 case Vector3 v: p.vector3Value = v; break;
+                case Vector2 v2: p.vector2Value = v2; break;
                 case ResourceType r: p.enumValueIndex = (int)r; break;
                 default: Debug.LogError($"Timber Haven builder: unsupported value for '{field}'."); break;
             }

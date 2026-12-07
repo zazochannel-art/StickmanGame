@@ -36,6 +36,21 @@ namespace TimberHaven.World
         public int Remaining => _remaining;
         public Vector3 DropPoint => transform.position + Vector3.up * dropHeight;
 
+        /// <summary>The helper working on this node, so two helpers don't pick the same one. The player ignores it.</summary>
+        public object Claimant { get; private set; }
+
+        public bool TryClaim(object who)
+        {
+            if (Claimant != null && !ReferenceEquals(Claimant, who)) return false;
+            Claimant = who;
+            return true;
+        }
+
+        public void ReleaseClaim(object who)
+        {
+            if (ReferenceEquals(Claimant, who)) Claimant = null;
+        }
+
         private void Awake()
         {
             _remaining = yield;
@@ -47,7 +62,11 @@ namespace TimberHaven.World
         }
 
         private void OnEnable() => s_active.Add(this);
-        private void OnDisable() => s_active.Remove(this);
+        private void OnDisable()
+        {
+            s_active.Remove(this);
+            Claimant = null;
+        }
 
         /// <summary>Takes up to <paramref name="amount"/> items. Returns how many were taken.</summary>
         public int Harvest(int amount)

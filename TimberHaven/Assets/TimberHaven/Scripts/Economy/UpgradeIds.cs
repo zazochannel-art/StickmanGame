@@ -9,5 +9,9 @@ namespace TimberHaven.Economy
         public const string Speed = "speed";
         /// <summary>Items gathered per hit.</summary>
         public const string Tool = "tool";
+        /// <summary>How many helpers are hired.</summary>
+        public const string Helpers = "helpers";
+        /// <summary>How many items each helper carries.</summary>
+        public const string HelperBag = "helper_bag";
     }
 }

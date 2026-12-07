@@ -14,10 +14,10 @@ and spend the coins on upgrades.
 |---|---------|--------|
 | 1 | Core loop: move, gather, carry stack, sell, coins, 3 upgrades, saving | Code done, not yet run in Unity |
 | 2 | Stone Quarry and Pine Grove bought with coins, sawmill that turns logs into planks | Code done, not yet run in Unity |
-| 3 | Helpers that gather and sell on their own | Planned |
+| 3 | Helpers that gather and sell on their own | Code done, not yet run in Unity |
 | 4 | Real art, sound, main menu | Planned |
 | 5 | Android build and store settings | Planned |
 
 This folder is its own Unity project, separate from Echo Run at the repository root.
 
-Setup and test steps: [Docs/Milestone1.md](Docs/Milestone1.md), then [Docs/Milestone2.md](Docs/Milestone2.md).
+Setup and test steps: [Docs/Milestone1.md](Docs/Milestone1.md), then [Docs/Milestone2.md](Docs/Milestone2.md) and [Docs/Milestone3.md](Docs/Milestone3.md).

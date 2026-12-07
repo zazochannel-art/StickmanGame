@@ -18,6 +18,11 @@ namespace TimberHaven.Economy
         [Header("Areas and buildings bought once")]
         public List<UnlockDefinition> unlocks = CreateDefaultUnlocks();
 
+        [Header("Helpers")]
+        [Min(0.1f)] public float helperSpeed = 3.2f;
+        [Tooltip("Helpers hit this many times slower than the tree or rock allows for the player.")]
+        [Min(1f)] public float helperHitSlowdown = 1.4f;
+
         [Header("Sawmill")]
         [Min(0.05f)] public float sawmillSecondsPerPlank = 1.2f;
         [Min(1)] public int sawmillMaxInput = 30;
@@ -40,6 +45,22 @@ namespace TimberHaven.Economy
             foreach (var u in upgrades)
                 if (u != null && u.id == id) return u;
             return null;
+        }
+
+        /// <summary>
+        /// Adds entries that are in the code's defaults but missing from this asset, so an asset made by
+        /// an older version gets new upgrades and unlocks without being deleted. Values already there are kept.
+        /// </summary>
+        public bool AddMissingDefaults()
+        {
+            bool changed = false;
+            if (upgrades == null) { upgrades = new List<UpgradeDefinition>(); changed = true; }
+            if (unlocks == null) { unlocks = new List<UnlockDefinition>(); changed = true; }
+            foreach (var d in CreateDefaultUpgrades())
+                if (Find(d.id) == null) { upgrades.Add(d); changed = true; }
+            foreach (var d in CreateDefaultUnlocks())
+                if (FindUnlock(d.id) == null) { unlocks.Add(d); changed = true; }
+            return changed;
         }
 
         public UnlockDefinition FindUnlock(string id)
@@ -78,6 +99,16 @@ namespace TimberHaven.Economy
                 {
                     id = UpgradeIds.Tool, displayName = "Axe",
                     baseCost = 30, costGrowth = 1.9f, maxLevel = 4, baseValue = 1f, valuePerLevel = 1f,
+                },
+                new UpgradeDefinition
+                {
+                    id = UpgradeIds.Helpers, displayName = "Helper",
+                    baseCost = 100, costGrowth = 2.2f, maxLevel = 4, baseValue = 0f, valuePerLevel = 1f,
+                },
+                new UpgradeDefinition
+                {
+                    id = UpgradeIds.HelperBag, displayName = "Helper Bag",
+                    baseCost = 60, costGrowth = 1.8f, maxLevel = 5, baseValue = 4f, valuePerLevel = 2f,
                 },
             };
         }

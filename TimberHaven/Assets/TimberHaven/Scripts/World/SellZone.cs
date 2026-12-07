@@ -20,7 +20,16 @@ namespace TimberHaven.World
         {
             if (!PlayerInside() || Time.time < _next || player.Count == 0) return;
             if (!player.TryTakeTop(out var item)) return;
+            Sell(item);
+            _next = Time.time + interval;
+        }
 
+        public float Radius => radius;
+
+        /// <summary>Flies an item to the stall and pays for it on arrival. Used by the player and by helpers.</summary>
+        public void Sell(StackItem item)
+        {
+            if (item == null) return;
             var gm = GameManager.Instance;
             int price = gm ? gm.Balance.PriceOf(item.Type) : 0;
             Transform target = pile ? pile : transform;
@@ -34,7 +43,6 @@ namespace TimberHaven.World
                 Sold?.Invoke(item.Type, price);
                 if (ItemPool.Instance) ItemPool.Instance.Release(item);
             });
-            _next = Time.time + interval;
         }
     }
 }
