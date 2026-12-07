@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace EchoRun.Player
 {
@@ -6,14 +7,17 @@ namespace EchoRun.Player
     /// Placeholder animation for the primitive stickman: swings arm and leg pivots while running,
     /// tucks the legs in the air, spins on a double jump and leans forward during a dash.
     /// It only rotates the visual pivots, never the root, so it cannot affect gameplay or collision.
-    /// Replace with an Animator Controller once real clips exist; <see cref="PlayerMotor"/> exposes
+    /// Replace with an Animator Controller once real clips exist; <see cref="IStickmanMotionSource"/> exposes
     /// the same state (speed, grounded, dashing, events) an Animator would need.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class StickmanProceduralAnimator : MonoBehaviour
     {
-        [Tooltip("Motor that drives the animation. If empty, searched in parents.")]
-        [SerializeField] private PlayerMotor motor;
+        [Tooltip("Component that provides the movement state (PlayerMotor or EchoPlayback). If empty, searched in parents.")]
+        [FormerlySerializedAs("motor")]
+        [SerializeField] private MonoBehaviour motionSource;
+
+        private IStickmanMotionSource _source;
 
         [Header("Pivots (rotate around local X; +X tips the top forward and swings a hanging limb backwards)")]
         [SerializeField] private Transform body;
@@ -48,7 +52,13 @@ namespace EchoRun.Player
 
         private void Awake()
         {
-            if (motor == null) motor = GetComponentInParent<PlayerMotor>();
+            _source = motionSource as IStickmanMotionSource;
+            if (_source == null)
+            {
+                _source = GetComponentInParent<IStickmanMotionSource>();
+                if (motionSource != null)
+                    Debug.LogWarning($"{name}: '{motionSource.GetType().Name}' does not implement {nameof(IStickmanMotionSource)}; using parent search instead.", this);
+            }
             if (body != null) _bodyRest = body.localRotation;
             if (leftArm != null) _leftArmRest = leftArm.localRotation;
             if (rightArm != null) _rightArmRest = rightArm.localRotation;
@@ -58,12 +68,12 @@ namespace EchoRun.Player
 
         private void OnEnable()
         {
-            if (motor != null) motor.Jumped += OnJumped;
+            if (_source != null) _source.Jumped += OnJumped;
         }
 
         private void OnDisable()
         {
-            if (motor != null) motor.Jumped -= OnJumped;
+            if (_source != null) _source.Jumped -= OnJumped;
         }
 
         private void OnJumped(bool isAirJump)
@@ -73,22 +83,22 @@ namespace EchoRun.Player
 
         private void LateUpdate()
         {
-            if (motor == null || motor.Settings == null) return;
+            if (_source == null) return;
 
             float dt = Time.deltaTime;
-            float speed = motor.HorizontalSpeed;
-            float speed01 = Mathf.Clamp01(speed / Mathf.Max(0.01f, motor.Settings.runSpeed));
+            float speed = _source.HorizontalSpeed;
+            float speed01 = Mathf.Clamp01(speed / Mathf.Max(0.01f, _source.RunSpeed));
 
             float targetLeftLeg, targetRightLeg, targetLeftArm, targetRightArm, targetLean;
 
-            if (motor.IsDashing)
+            if (_source.IsDashing)
             {
                 targetLean = dashLean;
                 targetLeftArm = targetRightArm = 70f;   // arms swept back (+X swings a hanging limb backwards)
                 targetLeftLeg = 20f;
                 targetRightLeg = -25f;
             }
-            else if (!motor.IsGrounded)
+            else if (!_source.IsGrounded)
             {
                 targetLean = 0f;
                 targetLeftArm = targetRightArm = -airArmRaise;
@@ -120,7 +130,7 @@ namespace EchoRun.Player
             {
                 _flipTime += dt;
                 float t = _flipTime / airJumpFlipDuration;
-                if (t >= 1f || motor.IsGrounded) _flipTime = -1f;
+                if (t >= 1f || _source.IsGrounded) _flipTime = -1f;
                 else flip = 360f * Mathf.SmoothStep(0f, 1f, t);
             }
 
