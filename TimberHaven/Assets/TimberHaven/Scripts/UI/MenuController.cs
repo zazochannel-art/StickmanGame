@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace TimberHaven.UI
@@ -7,6 +8,7 @@ namespace TimberHaven.UI
     /// <summary>
     /// Title screen shown at launch, and a settings panel opened from the gear button.
     /// The game is paused (time scale 0) while either is open.
+    /// Android back button (Escape): closes Settings, opens Settings during play, quits from the title.
     /// </summary>
     public sealed class MenuController : MonoBehaviour
     {
@@ -41,6 +43,26 @@ namespace TimberHaven.UI
         }
 
         private void OnDestroy() => Time.timeScale = 1f;
+
+        private void Update()
+        {
+            // The Input System reports the Android back button as the keyboard's Escape key.
+            var keyboard = Keyboard.current;
+            if (keyboard == null || !keyboard.escapeKey.wasPressedThisFrame) return;
+            if (settingsPanel.activeSelf) CloseSettings();
+            else if (titlePanel.activeSelf) Quit();
+            else OpenSettings(false);
+        }
+
+        private static void Quit()
+        {
+            // GameManager saves in OnApplicationQuit.
+#if UNITY_EDITOR
+            Debug.Log("Timber Haven: back on the title screen quits the app on a phone.");
+#else
+            Application.Quit();
+#endif
+        }
 
         private void Play()
         {

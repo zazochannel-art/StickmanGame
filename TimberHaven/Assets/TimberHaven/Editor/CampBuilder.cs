@@ -828,8 +828,12 @@ namespace TimberHaven.EditorTools
             SetField(joystick, "background", bg);
             SetField(joystick, "handle", handle);
 
+            // Everything else stays inside the screen's safe area (clear of notches and rounded corners).
+            var safe = UiRect("SafeArea", canvasRt, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            safe.gameObject.AddComponent<SafeAreaFitter>();
+
             // Coins, top-left.
-            var coinPanel = UiRect("Coins", canvasRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -140f), new Vector2(330f, 100f));
+            var coinPanel = UiRect("Coins", safe, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -140f), new Vector2(330f, 100f));
             coinPanel.pivot = new Vector2(0f, 0.5f);
             var panelImg = coinPanel.gameObject.AddComponent<Image>();
             panelImg.sprite = RoundedSprite();
@@ -846,10 +850,10 @@ namespace TimberHaven.EditorTools
             coinIcon = coin;
 
             // Backpack count, top-centre.
-            stackText = Text("StackCount", canvasRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -140f), new Vector2(500f, 90f), 56f, TextAlignmentOptions.Center);
+            stackText = Text("StackCount", safe, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -140f), new Vector2(500f, 90f), 56f, TextAlignmentOptions.Center);
 
             // Settings (pause) button, top-right.
-            settingsButton = MakeButton(canvasRt, "SettingsButton", "II", new Vector2(1f, 1f), new Vector2(-90f, -140f), new Vector2(110f, 110f), new Color(0.1f, 0.08f, 0.06f, 0.6f), 48f);
+            settingsButton = MakeButton(safe, "SettingsButton", "II", new Vector2(1f, 1f), new Vector2(-90f, -140f), new Vector2(110f, 110f), new Color(0.1f, 0.08f, 0.06f, 0.6f), 48f);
 
             return canvasGo;
         }

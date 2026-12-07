@@ -26,3 +26,7 @@
 .idea/
 .vscode/
 .DS_Store
+
+# Signing keys: never commit
+*.keystore
+*.jks
