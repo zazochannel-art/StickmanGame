@@ -12,7 +12,7 @@ Se construiește peste Milestone 2 (branch-ul `milestone-3-tutorial-level` porne
 | Toate assembly-urile (runtime, editor, teste) se compilează pe Unity + Input System 1.20.3 + Cinemachine 3.1.8 | Da, 0 erori |
 | Logica plăcii (`PlateOccupancy`) și a podului/ușii (`ActivationProgress`) | 10 teste noi; 39/39 în total trec |
 | Un test a picat prima dată (rotunjire float: podul se retrăgea cu un frame mai târziu); am reparat codul, nu testul | Da |
-| Distanțele nivelului comparate cu simularea mișcării: golul de 2.5 m până la placă se sare (max 3.6 m), golul de 13 m nu se poate trece fără pod (max 11.8 m cu dublă săritură + dash) | Da, din calcul |
+| Distanțele nivelului comparate cu simularea mișcării: golul de 2.5 m până la placă se sare (max 3.6 m), golul de 13 m nu se poate trece fără pod (max 11.8 m cu dublă săritură + dash). *Actualizare (nivelurile 2–3): o simulare mai fină, cu coyote time și dash la momentul optim, dă ~12.4 m (+0.6 m raza capsulei), așa că podul are acum 14 m și startul e cu 1 m mai în spate.* | Da, din calcul |
 | Nivelul jucat în Unity, detecția plăcii, podul, ușa, finish-ul | **Nu.** Unity nu poate rula în mediul meu |
 
 ## Nivelul tutorial (`Assets/Scenes/L01_Tutorial.unity`)
@@ -20,7 +20,7 @@ Se construiește peste Milestone 2 (branch-ul `milestone-3-tutorial-level` porne
 ```
         [Platforma cu placă]  (placa portocalie)
                | 2.5 m gol
- [Start] ======== pod 13 m (apare doar cât e apăsată placa) ======== [ușă] [finish]
+ [Start] ======== pod 14 m (apare doar cât e apăsată placa) ======== [ușă] [finish]
 ```
 
 Cum se rezolvă:
