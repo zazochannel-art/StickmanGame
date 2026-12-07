@@ -9,6 +9,8 @@ namespace TimberHaven.Economy
         public const string Quarry = "quarry";
         public const string Sawmill = "sawmill";
         public const string PineGrove = "pine_grove";
+        public const string AutumnForest = "autumn_forest";
+        public const string StoneCliffs = "stone_cliffs";
     }
 
     /// <summary>An area or building bought once with coins.</summary>

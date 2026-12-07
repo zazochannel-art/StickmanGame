@@ -48,6 +48,9 @@ namespace TimberHaven.Tests
             Assert.AreEqual(3, GuidePlanner.CurrentGoal(Level, unlocked.Contains));
             levels[UpgradeIds.Helpers] = 2;
             unlocked.Add(UnlockIds.PineGrove);
+            Assert.AreEqual(5, GuidePlanner.CurrentGoal(Level, unlocked.Contains));
+            unlocked.Add(UnlockIds.AutumnForest);
+            unlocked.Add(UnlockIds.StoneCliffs);
             Assert.AreEqual(GuidePlanner.Goals.Length, GuidePlanner.CurrentGoal(Level, unlocked.Contains));
         }
 

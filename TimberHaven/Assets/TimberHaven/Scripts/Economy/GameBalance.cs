@@ -78,6 +78,8 @@ namespace TimberHaven.Economy
                 new UnlockDefinition { id = UnlockIds.Quarry, displayName = "Stone Quarry", cost = 80 },
                 new UnlockDefinition { id = UnlockIds.Sawmill, displayName = "Sawmill", cost = 120 },
                 new UnlockDefinition { id = UnlockIds.PineGrove, displayName = "Pine Grove", cost = 250 },
+                new UnlockDefinition { id = UnlockIds.AutumnForest, displayName = "Autumn Forest", cost = 450 },
+                new UnlockDefinition { id = UnlockIds.StoneCliffs, displayName = "Stone Cliffs", cost = 700 },
             };
         }
 

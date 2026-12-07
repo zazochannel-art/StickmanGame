@@ -96,11 +96,16 @@ namespace TimberHaven.EditorTools
             WalkableIsland(scenery, "GroveIsland", CampLayout.Grove, 37);
             Bridge(scenery, "QuarryBridge", new Vector3(CampLayout.Camp.z, 0f, CampLayout.QuarryOpeningZ), true, 5);
             Bridge(scenery, "GroveBridge", new Vector3(CampLayout.GroveOpeningX, 0f, CampLayout.Camp.w), false, 6);
+            // The bigger map: a forest island south of the camp and a cliffs island east of the quarry.
+            WalkableIsland(scenery, "ForestIsland", CampLayout.Forest, 41);
+            WalkableIsland(scenery, "CliffsIsland", CampLayout.Cliffs, 53);
+            Bridge(scenery, "ForestBridge", new Vector3(CampLayout.ForestOpeningX, 0f, CampLayout.Forest.w), false, 7);
+            Bridge(scenery, "CliffsBridge", new Vector3(CampLayout.Quarry.z, 0f, CampLayout.CliffsOpeningZ), true, 8);
 
             var fences = new GameObject("Fences").transform;
-            // Camp, with an opening east (z 0..4) to the quarry and north (x 0..4) to the grove.
+            // Camp, with an opening east (z 0..4) to the quarry, north (x 0..4) to the grove and south (x -4..0) to the forest.
             var camp = CampLayout.Camp;
-            FenceLine(fences, camp, new Vector3(-12f, 0f, -12f), new Vector3(12f, 0f, -12f));
+            FenceLine(fences, camp, new Vector3(-12f, 0f, -12f), new Vector3(12f, 0f, -12f), new Vector2(8f, 12f));
             FenceLine(fences, camp, new Vector3(-12f, 0f, -12f), new Vector3(-12f, 0f, 12f));
             FenceLine(fences, camp, new Vector3(-12f, 0f, 12f), new Vector3(12f, 0f, 12f), new Vector2(12f, 16f));
             FenceLine(fences, camp, new Vector3(12f, 0f, -12f), new Vector3(12f, 0f, 12f), new Vector2(12f, 16f));
@@ -108,7 +113,7 @@ namespace TimberHaven.EditorTools
             var q = CampLayout.Quarry;
             FenceLine(fences, q, new Vector3(q.x, 0f, q.y), new Vector3(q.z, 0f, q.y));
             FenceLine(fences, q, new Vector3(q.x, 0f, q.w), new Vector3(q.z, 0f, q.w));
-            FenceLine(fences, q, new Vector3(q.z, 0f, q.y), new Vector3(q.z, 0f, q.w));
+            FenceLine(fences, q, new Vector3(q.z, 0f, q.y), new Vector3(q.z, 0f, q.w), new Vector2(6f, 10f));
             FenceLine(fences, q, new Vector3(q.x, 0f, q.y), new Vector3(q.x, 0f, q.w), new Vector2(0f - q.y, 4f - q.y));
             // Grove island (x -12..4, z 15..29), opening south at x 0..4.
             var g = CampLayout.Grove;
@@ -117,7 +122,24 @@ namespace TimberHaven.EditorTools
             FenceLine(fences, g, new Vector3(g.x, 0f, g.w), new Vector3(g.z, 0f, g.w));
             FenceLine(fences, g, new Vector3(g.x, 0f, g.y), new Vector3(g.z, 0f, g.y), new Vector2(0f - g.x, 4f - g.x));
 
+            // Forest island (x -14..8, z -31..-15), opening north at x -4..0.
+            var f = CampLayout.Forest;
+            FenceLine(fences, f, new Vector3(f.x, 0f, f.y), new Vector3(f.z, 0f, f.y));
+            FenceLine(fences, f, new Vector3(f.x, 0f, f.y), new Vector3(f.x, 0f, f.w));
+            FenceLine(fences, f, new Vector3(f.z, 0f, f.y), new Vector3(f.z, 0f, f.w));
+            FenceLine(fences, f, new Vector3(f.x, 0f, f.w), new Vector3(f.z, 0f, f.w), new Vector2(-4f - f.x, 0f - f.x));
+            // Cliffs island (x 34..52, z -8..12), opening west at z 0..4.
+            var c = CampLayout.Cliffs;
+            FenceLine(fences, c, new Vector3(c.x, 0f, c.y), new Vector3(c.z, 0f, c.y));
+            FenceLine(fences, c, new Vector3(c.x, 0f, c.w), new Vector3(c.z, 0f, c.w));
+            FenceLine(fences, c, new Vector3(c.z, 0f, c.y), new Vector3(c.z, 0f, c.w));
+            FenceLine(fences, c, new Vector3(c.x, 0f, c.y), new Vector3(c.x, 0f, c.w), new Vector2(0f - c.y, 4f - c.y));
+
             var eastGate = Gate("QuarryGate", new Vector3(11.6f, 0f, 2f), true);
+            var southGate = Gate("ForestGate", new Vector3(CampLayout.ForestOpeningX, 0f, -11.6f), false);
+            var cliffsGate = Gate("CliffsGate", new Vector3(q.z - 0.4f, 0f, CampLayout.CliffsOpeningZ), true);
+            var forestSign = AreaSign("ForestSign", CampLayout.Center(f) + Vector3.up * 0.1f, cam.transform);
+            var cliffsSign = AreaSign("CliffsSign", CampLayout.Center(c) + Vector3.up * 0.1f, cam.transform);
             var northGate = Gate("GroveGate", new Vector3(2f, 0f, 11.6f), false);
             var quarrySign = AreaSign("QuarrySign", CampLayout.Center(q) + Vector3.up * 0.1f, cam.transform);
             var groveSign = AreaSign("GroveSign", CampLayout.Center(g) + Vector3.up * 0.1f, cam.transform);
@@ -131,6 +153,9 @@ namespace TimberHaven.EditorTools
                 new Vector3(9.8f, 2f, 1.8f), new Vector3(5f, 5.5f, 4.2f), new Vector3(2f, 9.8f, 1.8f), new Vector3(0f, -4f, 1.5f),
                 new Vector3(12f, 2f, 2.8f), new Vector3(15f, 2f, 2.8f), new Vector3(2f, 12f, 2.8f), new Vector3(2f, 15f, 2.8f),
                 new Vector3(CampLayout.Center(q).x, CampLayout.Center(q).z, 2.5f), new Vector3(CampLayout.Center(g).x, CampLayout.Center(g).z, 2.5f),
+                new Vector3(-2f, -9.8f, 1.8f), new Vector3(-2f, -12f, 2.8f), new Vector3(-2f, -15f, 2.8f), new Vector3(28.8f, 2f, 1.8f),
+                new Vector3(31f, 2f, 2.8f), new Vector3(34f, 2f, 2.8f),
+                new Vector3(CampLayout.Center(f).x, CampLayout.Center(f).z, 2.5f), new Vector3(CampLayout.Center(c).x, CampLayout.Center(c).z, 2.5f),
             };
             var campTrees = new GameObject("CampTrees").transform;
             int i = 0;
@@ -169,6 +194,29 @@ namespace TimberHaven.EditorTools
                 keepClear.Add(new Vector3(x, z, 1.4f));
             }
 
+            var forest = new GameObject("ForestContent").transform;
+            int ft = 0;
+            for (float z = -18.5f; z >= -28.2f; z -= 3.2f)
+            for (float x = -11f; x <= 5.1f; x += 4f)
+            {
+                var at = new Vector3(x + (ft / 5 % 2) * 1.2f, 0f, z);
+                AutumnTree(forest, at, ft++);
+                keepClear.Add(new Vector3(at.x, at.z, 1.5f));
+            }
+
+            var cliffs = new GameObject("CliffsContent").transform;
+            var bigRockSpots = new[]
+            {
+                new Vector3(38f, 0f, -4f), new Vector3(43f, 0f, -5.5f), new Vector3(48.5f, 0f, -3f), new Vector3(37.5f, 0f, 5f),
+                new Vector3(43f, 0f, 1f), new Vector3(48f, 0f, 5.5f), new Vector3(40.5f, 0f, 9.5f), new Vector3(46f, 0f, 9.8f),
+            };
+            int br = 0;
+            foreach (var p in bigRockSpots)
+            {
+                BigRock(cliffs, p, br++);
+                keepClear.Add(new Vector3(p.x, p.z, 2f));
+            }
+
             var sawmill = BuildSawmill(new Vector3(5f, 0f, 5f), player, cam.transform);
 
             BuildUnlockPad(UnlockIds.Quarry, new Vector3(9.8f, 0f, 2f), player, cam.transform,
@@ -177,12 +225,19 @@ namespace TimberHaven.EditorTools
                 new[] { sawmill }, new GameObject[0]);
             BuildUnlockPad(UnlockIds.PineGrove, new Vector3(2f, 0f, 9.8f), player, cam.transform,
                 new[] { grove.gameObject }, new[] { northGate, groveSign });
+            BuildUnlockPad(UnlockIds.AutumnForest, new Vector3(CampLayout.ForestOpeningX, 0f, -9.8f), player, cam.transform,
+                new[] { forest.gameObject }, new[] { southGate, forestSign });
+            BuildUnlockPad(UnlockIds.StoneCliffs, new Vector3(q.z - 2.2f, 0f, CampLayout.CliffsOpeningZ), player, cam.transform,
+                new[] { cliffs.gameObject }, new[] { cliffsGate, cliffsSign });
 
             // ---- Helpers: hut on the west side, hire and bag pads next to it, doorways for their routes.
             var doorways = new[]
             {
                 BuildDoorway("QuarryDoorway", new Vector3(10.6f, 0f, 2f), new Vector3(q.x + 1.6f, 0f, 2f), new Vector2(q.x, q.y), new Vector2(q.z, q.w)),
                 BuildDoorway("GroveDoorway", new Vector3(2f, 0f, 10.6f), new Vector3(2f, 0f, g.y + 1.6f), new Vector2(g.x, g.y), new Vector2(g.z, g.w)),
+                BuildDoorway("ForestDoorway", new Vector3(CampLayout.ForestOpeningX, 0f, -10.6f), new Vector3(CampLayout.ForestOpeningX, 0f, f.w - 1.6f), new Vector2(f.x, f.y), new Vector2(f.z, f.w)),
+                // The cliffs are reached through the quarry: the straight line along z = 2 passes both openings.
+                BuildDoorway("CliffsDoorway", new Vector3(10.6f, 0f, CampLayout.CliffsOpeningZ), new Vector3(c.x + 1.6f, 0f, CampLayout.CliffsOpeningZ), new Vector2(c.x, c.y), new Vector2(c.z, c.w)),
             };
             BuildHelpers(new Vector3(-9.6f, 0f, -2f), market, doorways, player, cam.transform);
             BuildGuide(player, market, hud.transform);
@@ -192,6 +247,8 @@ namespace TimberHaven.EditorTools
 
             quarry.gameObject.SetActive(false);
             grove.gameObject.SetActive(false);
+            forest.gameObject.SetActive(false);
+            cliffs.gameObject.SetActive(false);
             sawmill.SetActive(false);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -340,6 +397,31 @@ namespace TimberHaven.EditorTools
             SetNode(node, ResourceType.Wood, 6, 0.4f, 12f, 1.8f, 1.4f);
         }
 
+        /// <summary>Autumn tree on the forest island: many logs per tree.</summary>
+        private static void AutumnTree(Transform parent, Vector3 pos, int index)
+        {
+            var visual = NodeRoot(parent, "AutumnTree", pos, out var node, 0.35f);
+            string[] models = { "Kenney/Nature/tree_oak_fall", "Kenney/Nature/tree_fat_fall", "Kenney/Nature/tree_default_fall" };
+            if (ModelKit.Spawn(visual, models[index % 3], Vector3.zero, index * 71f, ModelKit.Fit.Height, 3.8f + (index % 4) * 0.25f) == null)
+                NodeMesh(visual, "Tree", StyleGeometry.Tree(700 + index), 1.1f, index * 71f);
+            SetNode(node, ResourceType.Wood, 8, 0.4f, 14f, 1.9f, 1.4f);
+        }
+
+        /// <summary>Big boulder on the cliffs island: more stone per rock, slower to come back.</summary>
+        private static void BigRock(Transform parent, Vector3 pos, int index)
+        {
+            var visual = NodeRoot(parent, "BigRock", pos, out var node, 0.9f);
+            if (ModelKit.Spawn(visual, index % 2 == 0 ? "rock_single_C" : "rock_single_E", Vector3.zero, index * 67f, ModelKit.Fit.Width, 3f) != null)
+                ModelKit.Spawn(visual, "rock_single_A", new Vector3(1.5f, 0f, -0.8f), index * 29f, ModelKit.Fit.Width, 1f);
+            else
+            {
+                var mesh = new MeshData();
+                mesh.Append(StyleGeometry.Rock(800 + index), new Vector3(0f, 0.65f, 0f), 0f, new Vector3(1.4f, 1.3f, 1.2f));
+                NodeMesh(visual, "Boulder", mesh, 1f, index * 67f);
+            }
+            SetNode(node, ResourceType.Stone, 5, 0.6f, 16f, 2.3f, 1f);
+        }
+
         private static void Rock(Transform parent, Vector3 pos, int index)
         {
             var visual = NodeRoot(parent, "Rock", pos, out var node, 0.6f);
@@ -401,10 +483,22 @@ namespace TimberHaven.EditorTools
             Prop("Kenney/Nature/tree_fat_fall", 29.5f, 8.5f, 0f, ModelKit.Fit.Height, 3.2f, 1.4f);
             Prop("Kenney/Nature/stump_round", 16.5f, 8.8f, 30f, ModelKit.Fit.Width, 0.8f, 0.6f);
             Prop("Kenney/Nature/mushroom_redGroup", -10.8f, 28f, 0f, ModelKit.Fit.Width, 0.8f, 0.5f);
+            // Forest and cliffs islands.
+            Prop("Kenney/Survival/campfire-pit", 6.5f, -17f, 0f, ModelKit.Fit.Width, 1.1f, 0.8f);
+            Prop("Kenney/Nature/log_stack", 4.2f, -16.6f, 0f, ModelKit.Fit.Width, 1.3f, 0.9f);
+            Prop("Kenney/Nature/mushroom_redGroup", -13f, -29.8f, 0f, ModelKit.Fit.Width, 0.8f, 0.5f);
+            Prop("Kenney/Nature/stump_round", -12.8f, -16.4f, 0f, ModelKit.Fit.Width, 0.8f, 0.5f);
+            Prop("Kenney/Survival/signpost", -4.4f, -16.4f, 0f, ModelKit.Fit.Height, 1.5f, 0.5f);
+            Prop("Kenney/Survival/signpost", 35.4f, -0.6f, -90f, ModelKit.Fit.Height, 1.5f, 0.5f);
+            Prop("Kenney/Nature/stump_round", 50.6f, -6.6f, 0f, ModelKit.Fit.Width, 0.9f, 0.6f);
+            Prop("Kenney/Nature/tree_fat_fall", 50.5f, 10.5f, 0f, ModelKit.Fit.Height, 3.4f, 1.4f);
+            Prop("crate_A_big", 35.5f, -6.5f, 20f, ModelKit.Fit.Height, 0.9f, 0.8f);
 
             // Animals that hop around (Kenney cube pets).
             Animal(props, "Kenney/CubePets/animal-bunny", 7.5f, -3f, 0.7f, 2.5f);
-            Animal(props, "Kenney/CubePets/animal-chick", -0.5f, -10.4f, 0.5f, 1.5f);
+            Animal(props, "Kenney/CubePets/animal-chick", 3.9f, -10.6f, 0.5f, 1f);
+            Animal(props, "Kenney/CubePets/animal-bunny", -9.5f, -17.2f, 0.7f, 1.5f);
+            Animal(props, "Kenney/CubePets/animal-hog", 6f, -29f, 0.8f, 1.2f);
             Animal(props, "Kenney/CubePets/animal-beaver", 29f, -4.2f, 0.7f, 1.2f);
             Animal(props, "Kenney/CubePets/animal-deer", -6f, 27.5f, 1.1f, 1.5f);
             Animal(props, "Kenney/CubePets/animal-fox", 2.5f, 21.5f, 0.8f, 1.5f);
@@ -453,7 +547,7 @@ namespace TimberHaven.EditorTools
                 return true;
             }
 
-            foreach (var island in new[] { CampLayout.Camp, CampLayout.Quarry, CampLayout.Grove })
+            foreach (var island in new[] { CampLayout.Camp, CampLayout.Quarry, CampLayout.Grove, CampLayout.Forest, CampLayout.Cliffs })
             {
                 var mesh = new MeshData();
                 Vector2 size = CampLayout.Size(island);
@@ -518,8 +612,8 @@ namespace TimberHaven.EditorTools
             IslandStyle.CreateMeshObject(sawmill, "Flag", sawmill.position + new Vector3(-1.9f, 0f, 2.6f), flag, s_style, false, ShadowCastingMode.On);
 
             // The world around the camp.
-            var world = new IslandStyle.Area { MinX = CampLayout.Camp.x, MinZ = CampLayout.Camp.y, MaxX = CampLayout.Quarry.z, MaxZ = CampLayout.Grove.w };
-            var islands = new List<Vector4> { CampLayout.Camp, CampLayout.Quarry, CampLayout.Grove };
+            var world = new IslandStyle.Area { MinX = CampLayout.Forest.x, MinZ = CampLayout.Forest.y, MaxX = CampLayout.Cliffs.z, MaxZ = CampLayout.Grove.w };
+            var islands = new List<Vector4> { CampLayout.Camp, CampLayout.Quarry, CampLayout.Grove, CampLayout.Forest, CampLayout.Cliffs };
             var middle = new Vector3((world.MinX + world.MaxX) * 0.5f, 0f, (world.MinZ + world.MaxZ) * 0.5f);
             IslandStyle.AddDecorIslands(scenery, world, islands, s_style, rng, count: 12, spread: 38f, clearance: 7f);
             IslandStyle.AddFloatingIslands(scenery, world, islands, s_style, rng, count: 3, spread: 34f, clearance: 14f);

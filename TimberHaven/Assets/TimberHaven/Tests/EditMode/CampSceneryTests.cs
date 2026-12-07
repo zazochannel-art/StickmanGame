@@ -49,6 +49,20 @@ namespace TimberHaven.Tests
             Assert.AreEqual(CampLayout.BridgeGap, CampLayout.Grove.y - CampLayout.Camp.w, 1e-4f);
             // The grove lies north of the camp and the quarry east of it, so they never touch.
             Assert.Less(CampLayout.Grove.z, CampLayout.Quarry.x);
+            Assert.AreEqual(CampLayout.BridgeGap, CampLayout.Camp.y - CampLayout.Forest.w, 1e-4f);
+            Assert.AreEqual(CampLayout.BridgeGap, CampLayout.Cliffs.x - CampLayout.Quarry.z, 1e-4f);
+        }
+
+        [Test]
+        public void Islands_DoNotOverlap()
+        {
+            var all = new[] { CampLayout.Camp, CampLayout.Quarry, CampLayout.Grove, CampLayout.Forest, CampLayout.Cliffs };
+            for (int i = 0; i < all.Length; i++)
+            for (int j = i + 1; j < all.Length; j++)
+            {
+                bool apart = all[i].z + 1f <= all[j].x || all[j].z + 1f <= all[i].x || all[i].w + 1f <= all[j].y || all[j].w + 1f <= all[i].y;
+                Assert.IsTrue(apart, $"islands {i} and {j} overlap");
+            }
         }
 
         [Test]
@@ -61,6 +75,12 @@ namespace TimberHaven.Tests
             // Grove opening (along X) lies on both the camp's north side and the grove's south side.
             Assert.That(CampLayout.GroveOpeningX - half, Is.GreaterThanOrEqualTo(Mathf.Max(CampLayout.Camp.x, CampLayout.Grove.x)));
             Assert.That(CampLayout.GroveOpeningX + half, Is.LessThanOrEqualTo(Mathf.Min(CampLayout.Camp.z, CampLayout.Grove.z)));
+            // Forest opening (along X) on the camp's south side and the forest's north side.
+            Assert.That(CampLayout.ForestOpeningX - half, Is.GreaterThanOrEqualTo(Mathf.Max(CampLayout.Camp.x, CampLayout.Forest.x)));
+            Assert.That(CampLayout.ForestOpeningX + half, Is.LessThanOrEqualTo(Mathf.Min(CampLayout.Camp.z, CampLayout.Forest.z)));
+            // Cliffs opening (along Z) on the quarry's east side and the cliffs' west side.
+            Assert.That(CampLayout.CliffsOpeningZ - half, Is.GreaterThanOrEqualTo(Mathf.Max(CampLayout.Quarry.y, CampLayout.Cliffs.y)));
+            Assert.That(CampLayout.CliffsOpeningZ + half, Is.LessThanOrEqualTo(Mathf.Min(CampLayout.Quarry.w, CampLayout.Cliffs.w)));
         }
         private static void AssertValid(MeshData mesh)
         {

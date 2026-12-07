@@ -35,6 +35,8 @@ namespace TimberHaven.Guide
             new GuideGoal(UnlockIds.Sawmill, GuideGoalKind.Unlock, "Build the sawmill"),
             new GuideGoal(UpgradeIds.Helpers, GuideGoalKind.Upgrade, "Hire a helper"),
             new GuideGoal(UnlockIds.PineGrove, GuideGoalKind.Unlock, "Open the Pine Grove"),
+            new GuideGoal(UnlockIds.AutumnForest, GuideGoalKind.Unlock, "Open the Autumn Forest"),
+            new GuideGoal(UnlockIds.StoneCliffs, GuideGoalKind.Unlock, "Open the Stone Cliffs"),
         };
 
         /// <summary>Index of the first goal not reached yet, or <see cref="Goals"/>.Length when all are done.</summary>

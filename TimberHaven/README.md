@@ -20,6 +20,7 @@ and spend the coins on upgrades.
 | 5 | Android settings and builds (APK, Google Play bundle), 60 fps, safe area, back button | Code done, not yet run in Unity |
 | 6 | Beginner guide: objective line and arrows showing what to do next | Code done, not yet run in Unity |
 | 6b | CC0 3D models (KayKit, Kenney): trees, rocks, sawmill, hut, items, tools, animals, props ([Docs/Models.md](Docs/Models.md)) | Code done, not yet run in Unity |
+| 6c | Bigger map: Autumn Forest and Stone Cliffs islands ([Docs/BiggerMap.md](Docs/BiggerMap.md)) | Code done, not yet run in Unity |
 
 This folder is its own Unity project, separate from Echo Run at the repository root.
 

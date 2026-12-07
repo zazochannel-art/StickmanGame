@@ -3,7 +3,7 @@ using UnityEngine;
 namespace TimberHaven.Visuals
 {
     /// <summary>
-    /// Where the three islands are. Shared by the scene builder and the tests, so the walkable boxes,
+    /// Where the five islands are. Shared by the scene builder and the tests, so the walkable boxes,
     /// bridges and helper doorways always line up.
     /// </summary>
     public static class CampLayout
@@ -19,10 +19,17 @@ namespace TimberHaven.Visuals
         public static readonly Vector4 Camp = new Vector4(-12f, -12f, 12f, 12f);
         public static readonly Vector4 Quarry = new Vector4(12f + BridgeGap, -6f, 28f + BridgeGap, 10f);
         public static readonly Vector4 Grove = new Vector4(-12f, 12f + BridgeGap, 4f, 26f + BridgeGap);
+        /// <summary>South of the camp: autumn trees, more logs per tree.</summary>
+        public static readonly Vector4 Forest = new Vector4(-14f, -12f - BridgeGap - 16f, 8f, -12f - BridgeGap);
+        /// <summary>East of the quarry (reached through it): big rocks, more stone per rock.</summary>
+        public static readonly Vector4 Cliffs = new Vector4(28f + 2f * BridgeGap, -8f, 46f + 2f * BridgeGap, 12f);
 
         /// <summary>Openings: camp east side z 0..4 (to the quarry), camp north side x 0..4 (to the grove).</summary>
         public const float QuarryOpeningZ = 2f;
         public const float GroveOpeningX = 2f;
+        /// <summary>Camp south side x -4..0 (to the forest); quarry east side z 0..4 (to the cliffs).</summary>
+        public const float ForestOpeningX = -2f;
+        public const float CliffsOpeningZ = 2f;
 
         public static Vector3 Center(Vector4 island) => new Vector3((island.x + island.z) * 0.5f, 0f, (island.y + island.w) * 0.5f);
         public static Vector2 Size(Vector4 island) => new Vector2(island.z - island.x, island.w - island.y);
