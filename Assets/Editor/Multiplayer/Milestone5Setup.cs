@@ -34,13 +34,13 @@ namespace EchoRun.EditorTools
         private const string EchoAvatarPath = Milestone1Setup.PrefabsFolder + "/NetworkEchoAvatar.prefab";
         private const int UiLayer = 5;
 
-        /// <summary>Co-op spawn points, left to right, on the start platform (slot 0 = host).</summary>
-        private static readonly Vector3[] SpawnPositions =
+        /// <summary>Co-op spawn points, left to right, relative to the level's single-player spawn (slot 0 = host).</summary>
+        private static readonly Vector3[] SpawnOffsets =
         {
-            new Vector3(-1.5f, 0.05f, -1.5f),
-            new Vector3(-0.5f, 0.05f, -1.5f),
-            new Vector3(0.5f, 0.05f, -1.5f),
-            new Vector3(1.5f, 0.05f, -1.5f),
+            new Vector3(-1.5f, 0f, 0f),
+            new Vector3(-0.5f, 0f, 0f),
+            new Vector3(0.5f, 0f, 0f),
+            new Vector3(1.5f, 0f, 0f),
         };
 
         [MenuItem(MenuPath)]
@@ -178,12 +178,13 @@ namespace EchoRun.EditorTools
         private static void AddCoopToLevel(Milestone3Setup.TutorialScene t, RectTransform safeArea, NetworkObject playerAvatar, NetworkObject echoAvatar)
         {
             var spawnRoot = new GameObject("CoopSpawnPoints").transform;
-            var spawns = new Transform[SpawnPositions.Length];
+            var spawns = new Transform[SpawnOffsets.Length];
+            Vector3 origin = t.Player.transform.position;
             for (int i = 0; i < spawns.Length; i++)
             {
                 spawns[i] = new GameObject($"CoopSpawn{i}").transform;
                 spawns[i].SetParent(spawnRoot, false);
-                spawns[i].position = SpawnPositions[i];
+                spawns[i].position = origin + SpawnOffsets[i];
             }
 
             // Plate order is saved in the scene, so it is the same on every device (bit i = plates[i]).

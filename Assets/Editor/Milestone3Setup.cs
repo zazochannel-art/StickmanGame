@@ -17,7 +17,7 @@ namespace EchoRun.EditorTools
     ///
     ///   [Plate platform]          The player records an Echo while jumping onto the plate,
     ///         |  2.5 m gap         returns to the start, and the Echo replays and holds the plate.
-    ///   [Start platform] ===13 m bridge===> [door] [goal]   (13 m is too far to jump or dash)
+    ///   [Start platform] ===14 m bridge===> [door] [goal]   (14 m is too far to jump or dash, see LevelReachTests)
     ///
     /// The plate extends the bridge and opens the door only while something stands on it.
     /// Menu: Echo Run > Milestone 3 > Build Tutorial Level. Requires Milestone 1 and 2 setup.
@@ -26,9 +26,9 @@ namespace EchoRun.EditorTools
     {
         internal const string TutorialScenePath = Milestone1Setup.ScenesFolder + "/L01_Tutorial.unity";
 
-        private struct LevelMaterials
+        internal struct LevelMaterials
         {
-            public Material Platform, Start, PlateBase, PlateIdle, PlatePressed, Bridge, Door, Goal, GoalReached, Echo;
+            public Material Platform, Start, PlateBase, PlateIdle, PlatePressed, PlateEchoOnly, Bridge, Door, Goal, GoalReached, Echo;
         }
 
         /// <summary>Objects of the generated tutorial scene that later milestones extend.</summary>
@@ -92,6 +92,29 @@ namespace EchoRun.EditorTools
         /// <summary>Creates the tutorial scene in memory (not saved). Call <see cref="ConfirmAndPrepare"/> first.</summary>
         internal static TutorialScene BuildTutorialScene()
         {
+            LevelMaterials mats = CreateMaterials();
+            TutorialScene t = BuildLevelBase("L01_Tutorial", new Vector3(0f, 0.05f, -2.5f));
+            Transform level = t.Level;
+
+            // ---------------------------------------------------------------- geometry
+            Milestone1Setup.Block(level, "StartPlatform", new Vector3(0f, -0.5f, -1f), new Vector3(6f, 1f, 6f), mats.Start);
+            Milestone1Setup.Block(level, "PlatePlatform", new Vector3(7.5f, -0.5f, -1f), new Vector3(4f, 1f, 4f), mats.Platform);
+            Milestone1Setup.Block(level, "FinishPlatform", new Vector3(0f, -0.5f, 19.5f), new Vector3(6f, 1f, 7f), mats.Platform);
+
+            ActivatableBridge bridge = CreateBridge(level, new Vector3(0f, 0f, 2f), length: 14f, width: 2.4f, mats);
+            ActivatableDoor door = CreateDoor(level, new Vector3(0f, 0f, 17.5f), mats);
+            t.Plate = CreatePlate(level, new Vector3(7.5f, 0f, -0.5f), mats, bridge, door);
+            t.Goal = CreateGoal(level, new Vector3(0f, 0f, 21f), t.LevelController, mats);
+            return t;
+        }
+
+        /// <summary>
+        /// A new level scene in memory with everything except the level geometry: camera, player at
+        /// <paramref name="spawnPosition"/>, Echo system, level controller (id <paramref name="levelId"/>) and an
+        /// empty "Level" root for the geometry. Goal and Plate are left empty for the caller.
+        /// </summary>
+        internal static TutorialScene BuildLevelBase(string levelId, Vector3 spawnPosition)
+        {
             var playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Milestone1Setup.PlayerPrefabPath);
             var echoPrefab = AssetDatabase.LoadAssetAtPath<EchoPlayback>(Milestone2Setup.EchoPrefabPath);
             var echoSettings = AssetDatabase.LoadAssetAtPath<EchoSettings>(Milestone2Setup.EchoSettingsPath);
@@ -108,19 +131,11 @@ namespace EchoRun.EditorTools
             mainCamera.farClipPlane = 200f;
             mainCamera.gameObject.AddComponent<Unity.Cinemachine.CinemachineBrain>();
 
-            // ---------------------------------------------------------------- geometry
             var level = new GameObject("Level").transform;
-            Milestone1Setup.Block(level, "StartPlatform", new Vector3(0f, -0.5f, 0f), new Vector3(6f, 1f, 6f), mats.Start);
-            Milestone1Setup.Block(level, "PlatePlatform", new Vector3(7.5f, -0.5f, 0f), new Vector3(4f, 1f, 4f), mats.Platform);
-            Milestone1Setup.Block(level, "FinishPlatform", new Vector3(0f, -0.5f, 19.5f), new Vector3(6f, 1f, 7f), mats.Platform);
-
-            ActivatableBridge bridge = CreateBridge(level, new Vector3(0f, 0f, 3f), length: 13f, width: 2.4f, mats);
-            ActivatableDoor door = CreateDoor(level, new Vector3(0f, 0f, 17.5f), mats);
-            PressurePlate plate = CreatePlate(level, new Vector3(7.5f, 0f, 0.5f), mats, bridge, door);
 
             // ---------------------------------------------------------------- player + camera
             var spawn = new GameObject("PlayerSpawn").transform;
-            spawn.position = new Vector3(0f, 0.05f, -1.5f);
+            spawn.position = spawnPosition;
 
             var player = (GameObject)PrefabUtility.InstantiatePrefab(playerPrefab, scene);
             player.transform.SetPositionAndRotation(spawn.position, spawn.rotation);
@@ -160,10 +175,8 @@ namespace EchoRun.EditorTools
                 ("echoManager", echoManager),
                 ("restartAction", restartAction));
             var so = new SerializedObject(levelController);
-            so.FindProperty("levelId").stringValue = "L01_Tutorial";
+            so.FindProperty("levelId").stringValue = levelId;
             so.ApplyModifiedPropertiesWithoutUndo();
-
-            LevelGoal goal = CreateGoal(level, new Vector3(0f, 0f, 21f), levelController, mats);
 
             return new TutorialScene
             {
@@ -174,9 +187,13 @@ namespace EchoRun.EditorTools
                 LevelController = levelController,
                 EchoManager = echoManager,
                 AxisController = axisController,
-                Goal = goal,
-                Plate = plate,
             };
+        }
+
+        internal static void SaveLevelScene(TutorialScene built, string path)
+        {
+            EditorSceneManager.SaveScene(built.Scene, path);
+            AssetDatabase.SaveAssets();
         }
 
         internal static void SaveTutorialScene(TutorialScene built)
@@ -188,7 +205,14 @@ namespace EchoRun.EditorTools
 
         // ------------------------------------------------------------------ pieces
 
-        private static PressurePlate CreatePlate(Transform parent, Vector3 position, LevelMaterials m, params MonoBehaviour[] targets)
+        internal static PressurePlate CreatePlate(Transform parent, Vector3 position, LevelMaterials m, params MonoBehaviour[] targets)
+            => CreatePlate(parent, position, m, acceptPlayer: true, latch: false, targets);
+
+        /// <summary>
+        /// Pressure plate. <paramref name="acceptPlayer"/> false = only the Echo can press it (shown in blue).
+        /// <paramref name="latch"/> true = stays pressed once pressed.
+        /// </summary>
+        internal static PressurePlate CreatePlate(Transform parent, Vector3 position, LevelMaterials m, bool acceptPlayer, bool latch, params MonoBehaviour[] targets)
         {
             var root = new GameObject("PressurePlate");
             root.transform.SetParent(parent, false);
@@ -204,7 +228,8 @@ namespace EchoRun.EditorTools
             Milestone1Setup.Block(root.transform, "Base", position + new Vector3(0f, 0.05f, 0f), new Vector3(2.2f, 0.1f, 2.2f), m.PlateBase);
 
             // Visual top, no collider; sinks when pressed and swaps material.
-            Transform top = Milestone1Setup.CreatePrimitive(PrimitiveType.Cube, "Top", root.transform, m.PlateIdle);
+            Material idle = acceptPlayer ? m.PlateIdle : m.PlateEchoOnly;
+            Transform top = Milestone1Setup.CreatePrimitive(PrimitiveType.Cube, "Top", root.transform, idle);
             top.localPosition = new Vector3(0f, 0.14f, 0f);
             top.localScale = new Vector3(1.6f, 0.08f, 1.6f);
 
@@ -213,12 +238,16 @@ namespace EchoRun.EditorTools
                 ("targets", ToObjects(targets)),
                 ("plateTop", top),
                 ("indicator", top.GetComponent<MeshRenderer>()),
-                ("idleMaterial", m.PlateIdle),
+                ("idleMaterial", idle),
                 ("pressedMaterial", m.PlatePressed));
+            var plateSo = new SerializedObject(plate);
+            plateSo.FindProperty("acceptPlayer").boolValue = acceptPlayer;
+            plateSo.FindProperty("latch").boolValue = latch;
+            plateSo.ApplyModifiedPropertiesWithoutUndo();
             return plate;
         }
 
-        private static ActivatableBridge CreateBridge(Transform parent, Vector3 start, float length, float width, LevelMaterials m)
+        internal static ActivatableBridge CreateBridge(Transform parent, Vector3 start, float length, float width, LevelMaterials m)
         {
             const float thickness = 0.4f;
             var root = new GameObject("Bridge");
@@ -251,7 +280,7 @@ namespace EchoRun.EditorTools
             return bridge;
         }
 
-        private static ActivatableDoor CreateDoor(Transform parent, Vector3 position, LevelMaterials m)
+        internal static ActivatableDoor CreateDoor(Transform parent, Vector3 position, LevelMaterials m)
         {
             var root = new GameObject("Door");
             root.transform.SetParent(parent, false);
@@ -281,7 +310,7 @@ namespace EchoRun.EditorTools
             return door;
         }
 
-        private static LevelGoal CreateGoal(Transform parent, Vector3 position, LevelController level, LevelMaterials m)
+        internal static LevelGoal CreateGoal(Transform parent, Vector3 position, LevelController level, LevelMaterials m)
         {
             var root = new GameObject("Goal");
             root.transform.SetParent(parent, false);
@@ -309,7 +338,7 @@ namespace EchoRun.EditorTools
 
         // ------------------------------------------------------------------ helpers
 
-        private static LevelMaterials CreateMaterials()
+        internal static LevelMaterials CreateMaterials()
         {
             return new LevelMaterials
             {
@@ -318,6 +347,7 @@ namespace EchoRun.EditorTools
                 PlateBase = Milestone1Setup.LoadOrCreateMaterial("M_PlateBase", new Color(0.25f, 0.27f, 0.3f), 0.3f),
                 PlateIdle = Milestone1Setup.LoadOrCreateMaterial("M_PlateIdle", new Color(1f, 0.6f, 0.1f), 0.4f),
                 PlatePressed = Milestone1Setup.LoadOrCreateMaterial("M_PlatePressed", new Color(0.2f, 0.9f, 0.35f), 0.4f),
+                PlateEchoOnly = Milestone1Setup.LoadOrCreateMaterial("M_PlateEchoOnly", new Color(0.3f, 0.65f, 1f), 0.4f),
                 Bridge = Milestone1Setup.LoadOrCreateMaterial("M_Bridge", new Color(0.3f, 0.6f, 1f), 0.3f),
                 Door = Milestone1Setup.LoadOrCreateMaterial("M_Door", new Color(0.45f, 0.35f, 0.6f), 0.2f),
                 Goal = Milestone1Setup.LoadOrCreateMaterial("M_Goal", new Color(1f, 0.85f, 0.2f), 0.5f),

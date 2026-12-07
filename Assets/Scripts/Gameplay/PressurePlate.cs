@@ -53,6 +53,7 @@ namespace EchoRun.Gameplay
         private readonly PlateOccupancy<Collider> _occupants = new PlateOccupancy<Collider>(MaxOccupants);
         private IActivatable[] _targets = Array.Empty<IActivatable>();
         private float _emptyTime;
+        private bool _latchSuspended;
         private Vector3 _plateTopRest;
 
         private void Awake()
@@ -106,6 +107,19 @@ namespace EchoRun.Gameplay
             SetPressed(pressed);
         }
 
+        /// <summary>
+        /// Un-latches the plate (used when a co-op run restarts without a scene reload): it releases as soon as
+        /// nothing stands on it, then latches normally again on the next press. Does nothing under
+        /// <see cref="ExternalControl"/>.
+        /// </summary>
+        public void ResetLatch()
+        {
+            if (ExternalControl || !IsPressed) return;
+            _latchSuspended = true;
+            _emptyTime = releaseDelay;
+            if (!_occupants.IsOccupied) SetPressed(false);
+        }
+
         private void Update()
         {
             if (ExternalControl) return;
@@ -113,8 +127,10 @@ namespace EchoRun.Gameplay
             if (occupied) _emptyTime = 0f;
             else _emptyTime += Time.deltaTime;
 
-            bool shouldBePressed = occupied || (IsPressed && (latch || _emptyTime < releaseDelay));
+            bool holds = latch && !_latchSuspended;
+            bool shouldBePressed = occupied || (IsPressed && (holds || _emptyTime < releaseDelay));
             if (shouldBePressed != IsPressed) SetPressed(shouldBePressed);
+            if (!IsPressed) _latchSuspended = false;
         }
 
         private bool Accepts(Collider other)

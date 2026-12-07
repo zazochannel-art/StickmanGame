@@ -190,6 +190,14 @@ namespace EchoRun.Multiplayer
         private void RestartRpc()
         {
             if (level == null) return;
+            if (IsServer)
+            {
+                // Latched plates would otherwise stay down after a restart (offline, a restart reloads the scene).
+                for (int i = 0; i < plates.Length; i++)
+                {
+                    if (plates[i] != null) plates[i].ResetLatch();
+                }
+            }
             NetworkPlayerAvatar local = NetworkPlayerAvatar.Local;
             int slot = local != null ? local.Slot : 0;
             GetSpawnPose(slot, out Vector3 position, out Quaternion rotation);

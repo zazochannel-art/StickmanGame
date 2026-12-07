@@ -24,10 +24,9 @@ namespace EchoRun.EditorTools
 
         // ------------------------------------------------------------------ level
 
-        internal static void AddToLevel(Milestone3Setup.TutorialScene t, CheckpointSystem checkpoints, RectTransform safeArea)
+        /// <summary>Sound, effects, feedback hooks and FPS overlay: added to every level.</summary>
+        internal static void AddFeedback(Milestone3Setup.TutorialScene t, CheckpointSystem checkpoints, RectTransform safeArea)
         {
-            AddMovingPlatformSection(t, checkpoints);
-
             var feedbackRoot = new GameObject("Feedback");
             feedbackRoot.transform.SetParent(t.Systems.transform, false);
             AddAudioService();
@@ -50,11 +49,12 @@ namespace EchoRun.EditorTools
         }
 
         /// <summary>
-        /// After the 4.5 m gap (platform z 33..39, now checkpoint 2) comes a 12 m gap that only a moving
-        /// platform crosses: 3 x 3 m, shuttling 8 m along Z (3 s travel, 1.2 s wait at each end),
-        /// leaving 0.5 m to the platforms at both ends. The finish moves to a new platform at z 51..57.
+        /// After the 4.5 m gap (platform z 33..39, now checkpoint 2) comes a 14 m gap that only a moving
+        /// platform crosses (the best jump + double jump + air dash covers about 12.4 m, see LevelReachTests):
+        /// 3 x 3 m, shuttling 10 m along Z (3 s travel, 1.2 s wait at each end), leaving 0.5 m to the
+        /// platforms at both ends. The finish moves to a new platform at z 53..59.
         /// </summary>
-        private static void AddMovingPlatformSection(Milestone3Setup.TutorialScene t, CheckpointSystem checkpoints)
+        internal static Checkpoint AddMovingPlatformSection(Milestone3Setup.TutorialScene t)
         {
             Material platformMat = Milestone1Setup.LoadOrCreateMaterial("M_Platform", new Color(0.78f, 0.82f, 0.88f), 0.2f);
             Material movingMat = Milestone1Setup.LoadOrCreateMaterial("M_MovingPlatform", new Color(0.95f, 0.6f, 0.15f), 0.3f);
@@ -64,8 +64,24 @@ namespace EchoRun.EditorTools
             Transform landing = t.Level.Find("GoalPlatform");
             if (landing != null) landing.name = "PlatformLanding";
 
-            Milestone1Setup.Block(t.Level, "MovingPlatform", new Vector3(0f, -0.25f, 41f), new Vector3(3f, 0.5f, 3f), movingMat);
-            GameObject moving = t.Level.Find("MovingPlatform").gameObject;
+            CreateMovingPlatform(t.Level, "MovingPlatform", new Vector3(0f, -0.25f, 41f), new Vector3(3f, 0.5f, 3f),
+                new Vector3(0f, 0f, 10f), travelTime: 3f, waitTime: 1.2f, phaseOffset: 0f, movingMat);
+
+            Milestone1Setup.Block(t.Level, "FinishPlatform2", new Vector3(0f, -0.5f, 56f), new Vector3(6f, 1f, 6f), platformMat);
+            t.Goal.transform.position = new Vector3(0f, 0f, 57f);
+
+            return Milestone4Setup.CreateCheckpoint(t.Level, 2, new Vector3(0f, 0f, 35f), new Vector2(6f, 1f), idle, active);
+        }
+
+        /// <summary>
+        /// A box platform (top at center.y + size.y / 2) that shuttles between its start and start + travel.
+        /// Not static (it moves), kinematic Rigidbody.
+        /// </summary>
+        internal static MovingPlatform CreateMovingPlatform(Transform parent, string name, Vector3 center, Vector3 size,
+            Vector3 travel, float travelTime, float waitTime, float phaseOffset, Material material)
+        {
+            Milestone1Setup.Block(parent, name, center, size, material);
+            GameObject moving = parent.Find(name).gameObject;
             // Moves at runtime: must not be static (static batching would freeze its mesh in place).
             GameObjectUtility.SetStaticEditorFlags(moving, 0);
             var body = moving.AddComponent<Rigidbody>();
@@ -73,20 +89,12 @@ namespace EchoRun.EditorTools
             body.useGravity = false;
             var platform = moving.AddComponent<MovingPlatform>();
             var so = new SerializedObject(platform);
-            so.FindProperty("travel").vector3Value = new Vector3(0f, 0f, 8f);
-            so.FindProperty("travelTime").floatValue = 3f;
-            so.FindProperty("waitTime").floatValue = 1.2f;
+            so.FindProperty("travel").vector3Value = travel;
+            so.FindProperty("travelTime").floatValue = travelTime;
+            so.FindProperty("waitTime").floatValue = waitTime;
+            so.FindProperty("phaseOffset").floatValue = phaseOffset;
             so.ApplyModifiedPropertiesWithoutUndo();
-
-            Milestone1Setup.Block(t.Level, "FinishPlatform2", new Vector3(0f, -0.5f, 54f), new Vector3(6f, 1f, 6f), platformMat);
-            t.Goal.transform.position = new Vector3(0f, 0f, 55f);
-
-            Checkpoint cp2 = Milestone4Setup.CreateCheckpoint(t.Level, 2, new Vector3(0f, 0f, 35f), new Vector2(6f, 1f), idle, active);
-            var cps = new SerializedObject(checkpoints);
-            SerializedProperty list = cps.FindProperty("checkpoints");
-            list.arraySize++;
-            list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = cp2;
-            cps.ApplyModifiedPropertiesWithoutUndo();
+            return platform;
         }
 
         // ------------------------------------------------------------------ menu

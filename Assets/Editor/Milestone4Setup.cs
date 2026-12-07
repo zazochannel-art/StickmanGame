@@ -66,34 +66,67 @@ namespace EchoRun.EditorTools
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(MainMenuScenePath) != null &&
                 !EditorUtility.DisplayDialog("Echo Run setup", $"{MainMenuScenePath} already exists. Replace it?", "Replace", "Cancel"))
                 return false;
+            foreach (LevelDefinition def in LevelDefinitions.All)
+            {
+                if (def.ScenePath == Milestone3Setup.TutorialScenePath) continue; // asked by ConfirmAndPrepare
+                if (AssetDatabase.LoadAssetAtPath<SceneAsset>(def.ScenePath) != null &&
+                    !EditorUtility.DisplayDialog("Echo Run setup", $"{def.ScenePath} already exists. Replace it?", "Replace", "Cancel"))
+                    return false;
+            }
             return Milestone3Setup.ConfirmAndPrepare();
         }
 
         /// <summary>
-        /// Builds and saves the tutorial level and the main menu. The optional callbacks let later
-        /// milestones add to each scene before it is saved (level: scene + its UI safe area).
+        /// Builds and saves every level in <see cref="LevelDefinitions.All"/> and the main menu. The optional
+        /// callbacks let later milestones add to each scene before it is saved (level: scene + its UI safe area).
         /// </summary>
         internal static void BuildScenes(Action<Milestone3Setup.TutorialScene, RectTransform> extendLevel, Action<MenuParts> extendMenu)
         {
             LevelCatalog catalog = LoadOrCreateCatalog();
 
-            // Tutorial level = Milestone 3 level + Milestone 4 additions.
-            Milestone3Setup.TutorialScene level = Milestone3Setup.BuildTutorialScene();
-            CheckpointSystem checkpoints = AddJumpSectionAndCheckpoints(level);
-            RectTransform levelSafeArea = AddLevelUi(level, checkpoints, catalog);
-            extendLevel?.Invoke(level, levelSafeArea);
-            // Milestone 6 content (moving platforms, sound, effects) goes into every build of the level.
-            Milestone6Content.AddToLevel(level, checkpoints, levelSafeArea);
-            Milestone3Setup.SaveTutorialScene(level);
+            foreach (LevelDefinition def in LevelDefinitions.All)
+            {
+                // Geometry, puzzles, goal and checkpoints are level-specific; the rest is shared.
+                Checkpoint[] checkpointList = def.Build(out Milestone3Setup.TutorialScene level);
+                CheckpointSystem checkpoints = CreateCheckpointSystem(level, checkpointList);
+                RectTransform levelSafeArea = AddLevelUi(level, checkpoints, catalog);
+                extendLevel?.Invoke(level, levelSafeArea);
+                // Milestone 6: sound, effects, FPS overlay.
+                Milestone6Content.AddFeedback(level, checkpoints, levelSafeArea);
+                Milestone3Setup.SaveLevelScene(level, def.ScenePath);
+            }
 
             BuildMainMenuScene(catalog, extendMenu);
 
-            // Build order: main menu first (index 0 = the scene the app starts with), then the tutorial.
-            Milestone3Setup.AddSceneFirstInBuildSettings(Milestone3Setup.TutorialScenePath);
+            // Build order: main menu first (index 0 = the scene the app starts with), then the levels in order.
+            for (int i = LevelDefinitions.All.Length - 1; i >= 0; i--)
+                Milestone3Setup.AddSceneFirstInBuildSettings(LevelDefinitions.All[i].ScenePath);
             Milestone3Setup.AddSceneFirstInBuildSettings(MainMenuScenePath);
             AssetDatabase.SaveAssets();
 
             EditorSceneManager.OpenScene(MainMenuScenePath);
+        }
+
+        /// <summary>The tutorial: Milestone 3 puzzle, Milestone 4 jump section, Milestone 6 moving platform.</summary>
+        internal static Checkpoint[] BuildTutorial(out Milestone3Setup.TutorialScene level)
+        {
+            level = Milestone3Setup.BuildTutorialScene();
+            Checkpoint[] jump = AddJumpSectionAndCheckpoints(level);
+            Checkpoint moving = Milestone6Content.AddMovingPlatformSection(level);
+            return new[] { jump[0], jump[1], moving };
+        }
+
+        private static CheckpointSystem CreateCheckpointSystem(Milestone3Setup.TutorialScene t, Checkpoint[] list)
+        {
+            var go = new GameObject("CheckpointSystem");
+            go.transform.SetParent(t.Systems.transform, false);
+            var system = go.AddComponent<CheckpointSystem>();
+            Milestone1Setup.SetFields(system,
+                ("level", t.LevelController),
+                ("player", t.Player.GetComponent<PlayerMotor>()),
+                ("followCamera", t.AxisController.GetComponent<CinemachineCamera>()),
+                ("checkpoints", (Object[])list));
+            return system;
         }
 
         [MenuItem("Echo Run/Milestone 4/Delete Save File")]
@@ -150,13 +183,15 @@ namespace EchoRun.EditorTools
             }
 
             catalog.mainMenuScene = MainMenuSceneName;
-            string tutorialScene = System.IO.Path.GetFileNameWithoutExtension(Milestone3Setup.TutorialScenePath);
-            if (catalog.IndexOf(TutorialLevelId) < 0)
+            // Add missing built-in levels at their place in the order; entries you added yourself are kept.
+            var list = new System.Collections.Generic.List<LevelEntry>(catalog.levels ?? new LevelEntry[0]);
+            for (int i = 0; i < LevelDefinitions.All.Length; i++)
             {
-                var list = new System.Collections.Generic.List<LevelEntry>(catalog.levels ?? new LevelEntry[0]);
-                list.Insert(0, new LevelEntry { levelId = TutorialLevelId, displayName = "Tutorial", sceneName = tutorialScene });
-                catalog.levels = list.ToArray();
+                LevelDefinition def = LevelDefinitions.All[i];
+                if (list.Exists(e => e != null && e.levelId == def.Id)) continue;
+                list.Insert(Mathf.Min(i, list.Count), new LevelEntry { levelId = def.Id, displayName = def.DisplayName, sceneName = def.SceneName });
             }
+            catalog.levels = list.ToArray();
             EditorUtility.SetDirty(catalog);
             return catalog;
         }
@@ -168,7 +203,7 @@ namespace EchoRun.EditorTools
         /// checkpoint 1, a 4.5 m gap (needs the double jump), then the goal platform.
         /// Falling into a gap respawns at the last checkpoint instead of the level start.
         /// </summary>
-        private static CheckpointSystem AddJumpSectionAndCheckpoints(Milestone3Setup.TutorialScene t)
+        private static Checkpoint[] AddJumpSectionAndCheckpoints(Milestone3Setup.TutorialScene t)
         {
             Material platform = Milestone1Setup.LoadOrCreateMaterial("M_Platform", new Color(0.78f, 0.82f, 0.88f), 0.2f);
             Material idle = Milestone1Setup.LoadOrCreateMaterial("M_CheckpointIdle", new Color(0.55f, 0.58f, 0.62f), 0.3f);
@@ -182,15 +217,7 @@ namespace EchoRun.EditorTools
             Checkpoint cp0 = CreateCheckpoint(t.Level, 0, new Vector3(0f, 0f, 20.5f), new Vector2(6f, 1f), idle, active);
             Checkpoint cp1 = CreateCheckpoint(t.Level, 1, new Vector3(0f, 0f, 27f), new Vector2(4f, 1f), idle, active);
 
-            var go = new GameObject("CheckpointSystem");
-            go.transform.SetParent(t.Systems.transform, false);
-            var system = go.AddComponent<CheckpointSystem>();
-            Milestone1Setup.SetFields(system,
-                ("level", t.LevelController),
-                ("player", t.Player.GetComponent<PlayerMotor>()),
-                ("followCamera", t.AxisController.GetComponent<CinemachineCamera>()),
-                ("checkpoints", new Object[] { cp0, cp1 }));
-            return system;
+            return new[] { cp0, cp1 };
         }
 
         internal static Checkpoint CreateCheckpoint(Transform parent, int index, Vector3 position, Vector2 triggerSize, Material idle, Material active)

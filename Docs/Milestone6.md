@@ -20,10 +20,10 @@ Se construiește peste Milestone 5 (branch-ul `milestone-6-optimisation-android`
 
 **Platformă mobilă** în tutorial, după golul de 4.5 m:
 ```
- ... [CP1] gol 4.5 m [platformă + CP2]  ←— platformă portocalie 3×3 m, 8 m dus-întors —→  [platformă nouă + stâlp]
+ ... [CP1] gol 4.5 m [platformă + CP2]  ←— platformă portocalie 3×3 m, 10 m dus-întors —→  [platformă nouă + stâlp]
 ```
 - Merge 3 s într-o direcție, stă 1.2 s la fiecare capăt. Te duce cu ea cât stai pe ea (și când sari pe loc).
-- Cazi → revii la CP2. Golul are 12 m, deci nu se poate sări fără platformă.
+- Cazi → revii la CP2. Golul are 14 m, deci nu se poate sări fără platformă (cea mai lungă săritură posibilă, cu dublă săritură și dash, e ~12.4 m; corectat odată cu nivelurile 2 și 3, înainte era 12 m).
 - În co-op, platformele folosesc ceasul comun al rețelei, deci sunt în același loc pe toate telefoanele (nu se trimite nimic în plus).
 
 **Sunete** (fără fișiere audio, generate din cod la pornire): săritură, dublă săritură, dash, aterizare (mai tare cu cât cazi
@@ -98,7 +98,7 @@ Modificate:
 **L01_Tutorial**
 - `Level/MovingPlatform`: cub 3×0.5×3 la (0, −0.25, 41), material `M_MovingPlatform`, **nu e Static**, Rigidbody Is Kinematic,
   MovingPlatform: Travel (0, 0, 8), Travel Time 3, Wait Time 1.2, Phase Offset 0.
-- `Level/FinishPlatform2` (0, −0.5, 54), 6×1×6; `Level/Goal` mutat la (0, 0, 55); `Level/PlatformLanding` = fosta GoalPlatform.
+- `Level/FinishPlatform2` (0, −0.5, 56), 6×1×6; `Level/Goal` mutat la (0, 0, 57); `Level/PlatformLanding` = fosta GoalPlatform.
 - `Level/Checkpoint_2` la (0, 0, 35), adăugat la CheckpointSystem > Checkpoints (al treilea).
 - `AudioService` (rădăcină): Library = `SoundLibrary`, Voices 8.
 - `GameSystems/Feedback`: FeedbackHooks (Player, Echo Manager, Level, Checkpoints, Plates = placa nivelului).
