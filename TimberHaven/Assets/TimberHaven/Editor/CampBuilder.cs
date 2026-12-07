@@ -9,6 +9,7 @@ using TimberHaven.Items;
 using TimberHaven.Player;
 using TimberHaven.Save;
 using TimberHaven.UI;
+using TimberHaven.Visuals;
 using TimberHaven.World;
 using TMPro;
 using UnityEditor;
@@ -23,9 +24,10 @@ using UnityEngine.UI;
 namespace TimberHaven.EditorTools
 {
     /// <summary>
-    /// Builds the camp scene from code: camp with trees, market and upgrade pads; a stone quarry,
-    /// a sawmill and a pine grove bought with coins; the stickman, camera, HUD and joystick.
-    /// Placeholder shapes only; art comes in Milestone 4. Re-run it after updating the code.
+    /// Builds the camp scene from code: camp island with trees, market and upgrade pads; a stone quarry
+    /// island, a sawmill and a grove island bought with coins; the stickman, camera, HUD and joystick.
+    /// The island look (water, cliffs, rope fences, bridges) comes from <see cref="IslandStyle"/>.
+    /// Re-run it after updating the code.
     /// </summary>
     public static class CampBuilder
     {
@@ -34,6 +36,8 @@ namespace TimberHaven.EditorTools
         private const string BalancePath = Root + "/GameBalance.asset";
 
         private static readonly Dictionary<string, Material> s_materials = new Dictionary<string, Material>();
+        /// <summary>The shared palette material of all island scenery (set at the start of each build).</summary>
+        private static Material s_style;
 
         [MenuItem("Timber Haven/Build Camp Scene")]
         public static void BuildCampScene()
@@ -49,12 +53,14 @@ namespace TimberHaven.EditorTools
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var balance = LoadOrCreateBalance();
 
-            BuildLighting();
+            var style = IslandStyle.LoadOrCreateAssets();
+            s_style = style.Style;
             var gm = new GameObject("GameManager").AddComponent<GameManager>();
             SetField(gm, "balance", balance);
 
             BuildItemPool();
             var cam = BuildCamera();
+            IslandStyle.SetUpEnvironment(style, cam);
             var hud = BuildHud(out var joystick, out var coinText, out var coinPunch, out var stackText, out var coinIcon, out var settingsButton);
             var player = BuildPlayer(joystick, cam.transform);
             SetField(cam.GetComponent<CameraFollow>(), "target", player.transform);
@@ -80,40 +86,59 @@ namespace TimberHaven.EditorTools
             SetField(feedback, "player", player);
             SetField(feedback, "coinFly", coinFly);
 
-            // ---- Ground and fences. Camp: x,z in [-12, 12]. Quarry east of it, Pine Grove north of it.
-            Ground("Meadow", new Vector3(0f, -0.6f, 6f), new Vector3(120f, 1f, 120f), new Color(0.5f, 0.7f, 0.33f));
-            Ground("CampGround", new Vector3(0f, -0.5f, 0f), new Vector3(24f, 1f, 24f), new Color(0.78f, 0.62f, 0.45f));
-            Ground("QuarryGround", new Vector3(20f, -0.52f, 2f), new Vector3(16f, 1f, 16f), new Color(0.62f, 0.58f, 0.54f));
-            Ground("GroveGround", new Vector3(-4f, -0.52f, 19f), new Vector3(16f, 1f, 14f), new Color(0.42f, 0.55f, 0.3f));
+            // ---- Islands, bridges and fences. Camp: x,z in [-12, 12]. The quarry island lies east of it and
+            // the grove island north of it, each across a 3 m strait with a plank bridge (see CampLayout).
+            var scenery = new GameObject("Scenery").transform;
+            WalkableIsland(scenery, "CampIsland", CampLayout.Camp, 11);
+            WalkableIsland(scenery, "QuarryIsland", CampLayout.Quarry, 23);
+            WalkableIsland(scenery, "GroveIsland", CampLayout.Grove, 37);
+            Bridge(scenery, "QuarryBridge", new Vector3(CampLayout.Camp.z, 0f, CampLayout.QuarryOpeningZ), true, 5);
+            Bridge(scenery, "GroveBridge", new Vector3(CampLayout.GroveOpeningX, 0f, CampLayout.Camp.w), false, 6);
 
             var fences = new GameObject("Fences").transform;
             // Camp, with an opening east (z 0..4) to the quarry and north (x 0..4) to the grove.
-            FenceLine(fences, new Vector3(-12f, 0f, -12f), new Vector3(12f, 0f, -12f));
-            FenceLine(fences, new Vector3(-12f, 0f, -12f), new Vector3(-12f, 0f, 12f));
-            FenceLine(fences, new Vector3(-12f, 0f, 12f), new Vector3(12f, 0f, 12f), new Vector2(12f, 16f));
-            FenceLine(fences, new Vector3(12f, 0f, -12f), new Vector3(12f, 0f, 12f), new Vector2(12f, 16f));
-            // Quarry.
-            FenceLine(fences, new Vector3(12f, 0f, -6f), new Vector3(28f, 0f, -6f));
-            FenceLine(fences, new Vector3(12f, 0f, 10f), new Vector3(28f, 0f, 10f));
-            FenceLine(fences, new Vector3(28f, 0f, -6f), new Vector3(28f, 0f, 10f));
-            // Pine Grove.
-            FenceLine(fences, new Vector3(-12f, 0f, 12f), new Vector3(-12f, 0f, 26f));
-            FenceLine(fences, new Vector3(4f, 0f, 12f), new Vector3(4f, 0f, 26f));
-            FenceLine(fences, new Vector3(-12f, 0f, 26f), new Vector3(4f, 0f, 26f));
+            var camp = CampLayout.Camp;
+            FenceLine(fences, camp, new Vector3(-12f, 0f, -12f), new Vector3(12f, 0f, -12f));
+            FenceLine(fences, camp, new Vector3(-12f, 0f, -12f), new Vector3(-12f, 0f, 12f));
+            FenceLine(fences, camp, new Vector3(-12f, 0f, 12f), new Vector3(12f, 0f, 12f), new Vector2(12f, 16f));
+            FenceLine(fences, camp, new Vector3(12f, 0f, -12f), new Vector3(12f, 0f, 12f), new Vector2(12f, 16f));
+            // Quarry island (x 15..31, z -6..10), opening west at z 0..4.
+            var q = CampLayout.Quarry;
+            FenceLine(fences, q, new Vector3(q.x, 0f, q.y), new Vector3(q.z, 0f, q.y));
+            FenceLine(fences, q, new Vector3(q.x, 0f, q.w), new Vector3(q.z, 0f, q.w));
+            FenceLine(fences, q, new Vector3(q.z, 0f, q.y), new Vector3(q.z, 0f, q.w));
+            FenceLine(fences, q, new Vector3(q.x, 0f, q.y), new Vector3(q.x, 0f, q.w), new Vector2(0f - q.y, 4f - q.y));
+            // Grove island (x -12..4, z 15..29), opening south at x 0..4.
+            var g = CampLayout.Grove;
+            FenceLine(fences, g, new Vector3(g.x, 0f, g.y), new Vector3(g.x, 0f, g.w));
+            FenceLine(fences, g, new Vector3(g.z, 0f, g.y), new Vector3(g.z, 0f, g.w));
+            FenceLine(fences, g, new Vector3(g.x, 0f, g.w), new Vector3(g.z, 0f, g.w));
+            FenceLine(fences, g, new Vector3(g.x, 0f, g.y), new Vector3(g.z, 0f, g.y), new Vector2(0f - g.x, 4f - g.x));
 
-            var eastGate = Gate("QuarryGate", new Vector3(12f, 0f, 2f), true);
-            var northGate = Gate("GroveGate", new Vector3(2f, 0f, 12f), false);
-            var quarrySign = AreaSign("QuarrySign", new Vector3(20f, 0.1f, 2f), cam.transform);
-            var groveSign = AreaSign("GroveSign", new Vector3(-4f, 0.1f, 19f), cam.transform);
-
-            BuildDecor();
+            var eastGate = Gate("QuarryGate", new Vector3(11.6f, 0f, 2f), true);
+            var northGate = Gate("GroveGate", new Vector3(2f, 0f, 11.6f), false);
+            var quarrySign = AreaSign("QuarrySign", CampLayout.Center(q) + Vector3.up * 0.1f, cam.transform);
+            var groveSign = AreaSign("GroveSign", CampLayout.Center(g) + Vector3.up * 0.1f, cam.transform);
 
             // ---- Camp content (free from the start).
+            // Spots the flowers and bushes keep away from: (x, z, radius).
+            var keepClear = new List<Vector3>
+            {
+                new Vector3(-6f, -6.5f, 3f), new Vector3(2f, -8.5f, 1.8f), new Vector3(5.5f, -8.5f, 1.8f), new Vector3(9f, -8.5f, 1.8f),
+                new Vector3(-6.1f, -2.5f, 1.8f), new Vector3(-2.6f, -2.5f, 1.8f), new Vector3(-9.6f, -2f, 2.2f),
+                new Vector3(9.8f, 2f, 1.8f), new Vector3(5f, 5.5f, 4.2f), new Vector3(2f, 9.8f, 1.8f), new Vector3(0f, -4f, 1.5f),
+                new Vector3(12f, 2f, 2.8f), new Vector3(15f, 2f, 2.8f), new Vector3(2f, 12f, 2.8f), new Vector3(2f, 15f, 2.8f),
+                new Vector3(CampLayout.Center(q).x, CampLayout.Center(q).z, 2.5f), new Vector3(CampLayout.Center(g).x, CampLayout.Center(g).z, 2.5f),
+            };
             var campTrees = new GameObject("CampTrees").transform;
             int i = 0;
             for (float x = -9f; x <= -2.9f; x += 3f)
             for (float z = 2.5f; z <= 8.6f; z += 3f)
-                AutumnTree(campTrees, new Vector3(x + (i % 2) * 0.6f, 0f, z), i++);
+            {
+                var at = new Vector3(x + (i % 2) * 0.6f, 0f, z);
+                CampTree(campTrees, at, i++);
+                keepClear.Add(new Vector3(at.x, at.z, 1.1f));
+            }
 
             var market = BuildMarket(new Vector3(-6f, 0f, -7.5f), player, cam.transform);
             BuildUpgradePad(UpgradeIds.Capacity, new Vector3(2f, 0f, -8.5f), player, cam.transform);
@@ -124,15 +149,23 @@ namespace TimberHaven.EditorTools
             var quarry = new GameObject("QuarryContent").transform;
             var rockSpots = new[]
             {
-                new Vector3(16f, 0f, -2f), new Vector3(19.5f, 0f, 5f), new Vector3(23f, 0f, 0f),
-                new Vector3(25f, 0f, 6f), new Vector3(17f, 0f, 6.5f), new Vector3(22.5f, 0f, -3.5f),
+                new Vector3(19f, 0f, -2f), new Vector3(22.5f, 0f, 5f), new Vector3(26f, 0f, 0f),
+                new Vector3(28f, 0f, 6f), new Vector3(20f, 0f, 6.5f), new Vector3(25.5f, 0f, -3.5f),
             };
-            foreach (var p in rockSpots) Rock(quarry, p);
+            int r = 0;
+            foreach (var p in rockSpots)
+            {
+                Rock(quarry, p, r++);
+                keepClear.Add(new Vector3(p.x, p.z, 1.6f));
+            }
 
             var grove = new GameObject("GroveContent").transform;
             for (float x = -9.5f; x <= 1.6f; x += 3.6f)
-            for (float z = 15f; z <= 23.1f; z += 3.5f)
-                Pine(grove, new Vector3(x, 0f, z));
+            for (float z = 18f; z <= 26.1f; z += 3.5f)
+            {
+                GroveTree(grove, new Vector3(x, 0f, z), i++);
+                keepClear.Add(new Vector3(x, z, 1.4f));
+            }
 
             var sawmill = BuildSawmill(new Vector3(5f, 0f, 5f), player, cam.transform);
 
@@ -146,10 +179,12 @@ namespace TimberHaven.EditorTools
             // ---- Helpers: hut on the west side, hire and bag pads next to it, doorways for their routes.
             var doorways = new[]
             {
-                BuildDoorway("QuarryDoorway", new Vector3(10.6f, 0f, 2f), new Vector3(13.6f, 0f, 2f), new Vector2(12f, -6f), new Vector2(28f, 10f)),
-                BuildDoorway("GroveDoorway", new Vector3(2f, 0f, 10.6f), new Vector3(2f, 0f, 13.6f), new Vector2(-12f, 12f), new Vector2(4f, 26f)),
+                BuildDoorway("QuarryDoorway", new Vector3(10.6f, 0f, 2f), new Vector3(q.x + 1.6f, 0f, 2f), new Vector2(q.x, q.y), new Vector2(q.z, q.w)),
+                BuildDoorway("GroveDoorway", new Vector3(2f, 0f, 10.6f), new Vector3(2f, 0f, g.y + 1.6f), new Vector2(g.x, g.y), new Vector2(g.z, g.w)),
             };
             BuildHelpers(new Vector3(-9.6f, 0f, -2f), market, doorways, player, cam.transform);
+
+            BuildScenery(scenery, style, keepClear, sawmill.transform);
 
             quarry.gameObject.SetActive(false);
             grove.gameObject.SetActive(false);
@@ -171,37 +206,63 @@ namespace TimberHaven.EditorTools
 
         // ---------------------------------------------------------------- world
 
-        private static void BuildLighting()
+        /// <summary>
+        /// A walkable island: a 1 m thick box collider whose top is at y = 0, and the cartoon island visual
+        /// (grass cap, earth cliff, foam and rocks at the water line) around it.
+        /// </summary>
+        private static void WalkableIsland(Transform parent, string name, Vector4 rect, int seed)
         {
-            var sun = new GameObject("Sun").AddComponent<Light>();
-            sun.type = LightType.Directional;
-            sun.intensity = 1.2f;
-            sun.color = new Color(1f, 0.95f, 0.85f);
-            sun.shadows = LightShadows.Soft;
-            sun.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
-
-            RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.75f, 0.82f, 0.95f);
-            RenderSettings.ambientEquatorColor = new Color(0.65f, 0.6f, 0.55f);
-            RenderSettings.ambientGroundColor = new Color(0.35f, 0.3f, 0.25f);
-        }
-
-        private static void Ground(string name, Vector3 pos, Vector3 size, Color color)
-        {
-            var g = Prim(PrimitiveType.Cube, name, null, pos, size, Mat(name, color));
-            g.isStatic = true;
+            Vector2 size = CampLayout.Size(rect);
+            var ground = new GameObject(name + "Ground").AddComponent<BoxCollider>();
+            ground.transform.SetParent(parent, false);
+            ground.transform.position = CampLayout.Center(rect) + Vector3.down * 0.5f;
+            ground.size = new Vector3(size.x, 1f, size.y);
+            ground.gameObject.isStatic = true;
+            IslandStyle.Island(parent, name, rect, seed, s_style);
         }
 
         /// <summary>
-        /// A straight fence from a to b (along X or Z). <paramref name="gap"/> (x = from, y = to, measured
-        /// from a) leaves an opening. Each solid part gets one box collider.
+        /// Plank bridge with rope railings across the strait, starting at the camp edge <paramref name="start"/>
+        /// and running +X (<paramref name="alongX"/>) or +Z. Deck collider plus a wall on each side.
         /// </summary>
-        private static void FenceLine(Transform root, Vector3 a, Vector3 b, Vector2? gap = null)
+        private static void Bridge(Transform parent, string name, Vector3 start, bool alongX, int seed)
         {
-            var wood = Mat("FenceWood", new Color(0.72f, 0.45f, 0.24f));
-            var dark = Mat("FenceDark", new Color(0.55f, 0.32f, 0.18f));
+            Vector3 dir = alongX ? Vector3.right : Vector3.forward;
+            Vector3 side = alongX ? Vector3.forward : Vector3.right;
+            float gap = CampLayout.BridgeGap, width = CampLayout.OpeningWidth;
+            var root = new GameObject(name).transform;
+            root.SetParent(parent, false);
+            root.position = start + dir * (gap * 0.5f);
+
+            var deck = root.gameObject.AddComponent<BoxCollider>();
+            deck.center = Vector3.down * 0.5f;
+            deck.size = alongX ? new Vector3(gap + 0.6f, 1f, width) : new Vector3(width, 1f, gap + 0.6f);
+            foreach (float s in new[] { -1f, 1f })
+            {
+                var wall = new GameObject("Railing").AddComponent<BoxCollider>();
+                wall.transform.SetParent(root, false);
+                wall.transform.localPosition = side * (s * (width * 0.5f + 0.15f)) + Vector3.up;
+                wall.size = alongX ? new Vector3(gap + 0.6f, 2f, 0.3f) : new Vector3(0.3f, 2f, gap + 0.6f);
+            }
+
+            // The planks reach 0.5 m onto each island and sit a hair above the grass.
+            float length = gap + 1f;
+            var mesh = new MeshData();
+            mesh.Append(StyleGeometry.RopeBridge(length, width, seed), Vector3.zero, alongX ? 90f : 0f, Vector3.one);
+            IslandStyle.CreateMeshObject(root, "Planks", start - dir * 0.5f + Vector3.up * 0.04f, mesh, s_style, true, ShadowCastingMode.On);
+        }
+
+        /// <summary>
+        /// A straight fence from a to b (along X or Z) on the edge of <paramref name="island"/>.
+        /// <paramref name="gap"/> (x = from, y = to, measured from a) leaves an opening. Each solid part gets one
+        /// box collider on the edge; the posts and ropes stand 0.4 m inside it, clear of the rounded corners.
+        /// </summary>
+        private static void FenceLine(Transform root, Vector4 island, Vector3 a, Vector3 b, Vector2? gap = null)
+        {
+            const float inset = 0.4f;
             float length = Vector3.Distance(a, b);
             Vector3 dir = (b - a).normalized;
+            bool alongX = Mathf.Abs(dir.x) > 0.5f;
 
             var parts = new List<Vector2>();
             if (gap.HasValue)
@@ -211,29 +272,29 @@ namespace TimberHaven.EditorTools
             }
             else parts.Add(new Vector2(0f, length));
 
+            Vector3 Inside(Vector3 p) => new Vector3(
+                Mathf.Clamp(p.x, island.x + inset, island.z - inset), 0f, Mathf.Clamp(p.z, island.y + inset, island.w - inset));
+
+            var mesh = new MeshData();
             foreach (var part in parts)
             {
                 float len = part.y - part.x;
-                Vector3 mid = a + dir * ((part.x + part.y) * 0.5f);
-                bool alongX = Mathf.Abs(dir.x) > 0.5f;
+                Vector3 from = a + dir * part.x, to = a + dir * part.y;
+                Vector3 mid = (from + to) * 0.5f;
 
                 var wall = new GameObject("Wall").AddComponent<BoxCollider>();
                 wall.transform.SetParent(root, false);
                 wall.transform.position = mid + Vector3.up;
                 wall.size = alongX ? new Vector3(len + 0.3f, 2f, 0.5f) : new Vector3(0.5f, 2f, len + 0.3f);
+                wall.gameObject.isStatic = true;
 
-                int posts = Mathf.Max(1, Mathf.RoundToInt(len / 0.8f));
-                for (int p = 0; p <= posts; p++)
-                {
-                    var pos = a + dir * (part.x + len * p / posts) + Vector3.up * 0.6f;
-                    Prim(PrimitiveType.Cube, "Post", root, pos, new Vector3(0.28f, 1.2f, 0.28f), wood, false).isStatic = true;
-                }
-                Prim(PrimitiveType.Cube, "Rail", root, mid + Vector3.up * 0.75f,
-                    alongX ? new Vector3(len, 0.14f, 0.12f) : new Vector3(0.12f, 0.14f, len), dark, false).isStatic = true;
+                Vector3 v0 = Inside(from), v1 = Inside(to);
+                mesh.Append(CampScenery.RopeFence(v0, v1, 2f, Mathf.RoundToInt(v0.x * 31f + v0.z * 17f)), Vector3.zero, 0f, Vector3.one);
             }
+            IslandStyle.CreateMeshObject(root, "RopeFence", Vector3.zero, mesh, s_style, true, ShadowCastingMode.On);
         }
 
-        /// <summary>A closed gate filling a 4 m opening; removed when the area behind it is bought.</summary>
+        /// <summary>A closed plank gate filling a 4 m opening; removed when the area behind it is bought.</summary>
         private static GameObject Gate(string name, Vector3 center, bool alongZ)
         {
             var gate = new GameObject(name);
@@ -242,16 +303,9 @@ namespace TimberHaven.EditorTools
             col.center = Vector3.up;
             col.size = alongZ ? new Vector3(0.5f, 2f, 4f) : new Vector3(4f, 2f, 0.5f);
 
-            var plank = Mat("GatePlank", new Color(0.35f, 0.55f, 0.8f));
-            var frame = Mat("FenceDark", new Color(0.55f, 0.32f, 0.18f));
-            for (int i = 0; i < 6; i++)
-            {
-                float t = -1.75f + i * 0.7f;
-                var local = alongZ ? new Vector3(0f, 0.75f, t) : new Vector3(t, 0.75f, 0f);
-                Prim(PrimitiveType.Cube, "Bar", gate.transform, local, alongZ ? new Vector3(0.15f, 1.5f, 0.5f) : new Vector3(0.5f, 1.5f, 0.15f), plank, false);
-            }
-            Prim(PrimitiveType.Cube, "Beam", gate.transform, new Vector3(0f, 1.2f, 0f), alongZ ? new Vector3(0.2f, 0.18f, 4f) : new Vector3(4f, 0.18f, 0.2f), frame, false);
-            Prim(PrimitiveType.Cube, "Beam", gate.transform, new Vector3(0f, 0.4f, 0f), alongZ ? new Vector3(0.2f, 0.18f, 4f) : new Vector3(4f, 0.18f, 0.2f), frame, false);
+            var mesh = new MeshData();
+            mesh.Append(StyleGeometry.PlankDoor(3.8f, 1.5f, 0.22f, name.Length), Vector3.zero, alongZ ? 90f : 0f, Vector3.one);
+            IslandStyle.CreateMeshObject(gate.transform, "PlankDoor", center + Vector3.up * 0.75f, mesh, s_style, false, ShadowCastingMode.On);
             return gate;
         }
 
@@ -264,121 +318,129 @@ namespace TimberHaven.EditorTools
             return root.gameObject;
         }
 
-        private static void AutumnTree(Transform parent, Vector3 pos, int index)
+        /// <summary>Round cartoon tree in the camp: logs, quick to regrow.</summary>
+        private static void CampTree(Transform parent, Vector3 pos, int index)
         {
-            var leaves = new[]
-            {
-                Mat("LeavesOrange", new Color(0.95f, 0.55f, 0.2f)),
-                Mat("LeavesRed", new Color(0.85f, 0.32f, 0.2f)),
-                Mat("LeavesYellow", new Color(0.97f, 0.78f, 0.3f)),
-            };
             var visual = NodeRoot(parent, "Tree", pos, out var node, 0.3f);
-            MeshObj(MeshKit.Prism("Trunk6", 6), "Trunk", visual, new Vector3(0f, 0.7f, 0f), new Vector3(0.35f, 0.7f, 0.35f), Mat("Trunk", new Color(0.45f, 0.3f, 0.18f)));
-            MeshObj(MeshKit.Blob("Crown" + index % 3, 100 + index % 3, 0.12f), "Crown", visual, new Vector3(0f, 2.1f, 0f), new Vector3(1.8f, 1.6f, 1.8f), leaves[index % leaves.Length]);
-            MeshObj(MeshKit.Blob("CrownSmall", 7, 0.12f), "Crown2", visual, new Vector3(0.45f, 2.6f, -0.2f), new Vector3(0.9f, 0.8f, 0.9f), leaves[index % leaves.Length]);
+            NodeMesh(visual, "Tree", StyleGeometry.Tree(100 + index), 0.85f, index * 47f);
             SetNode(node, ResourceType.Wood, 4, 0.45f, 9f, 1.7f, 1.2f);
         }
 
-        private static void Pine(Transform parent, Vector3 pos)
+        /// <summary>Big tree on the grove island: more logs per tree, slower to regrow.</summary>
+        private static void GroveTree(Transform parent, Vector3 pos, int index)
         {
-            var visual = NodeRoot(parent, "Pine", pos, out var node, 0.3f);
-            var green = Mat("PineNeedles", new Color(0.2f, 0.45f, 0.28f));
-            var cone = MeshKit.Cone("Cone7", 7);
-            MeshObj(MeshKit.Prism("Trunk6", 6), "Trunk", visual, new Vector3(0f, 0.5f, 0f), new Vector3(0.35f, 0.5f, 0.35f), Mat("Trunk", new Color(0.45f, 0.3f, 0.18f)));
-            MeshObj(cone, "Lower", visual, new Vector3(0f, 0.8f, 0f), new Vector3(2.1f, 1.7f, 2.1f), green);
-            MeshObj(cone, "Middle", visual, new Vector3(0f, 1.8f, 0f), new Vector3(1.6f, 1.5f, 1.6f), green);
-            MeshObj(cone, "Top", visual, new Vector3(0f, 2.7f, 0f), new Vector3(1.1f, 1.3f, 1.1f), green);
-            // Big pines: more logs per tree, slower to regrow.
+            var visual = NodeRoot(parent, "BigTree", pos, out var node, 0.35f);
+            NodeMesh(visual, "Tree", StyleGeometry.Tree(500 + index), 1.1f, index * 61f);
             SetNode(node, ResourceType.Wood, 6, 0.4f, 12f, 1.8f, 1.4f);
         }
 
-        private static void Rock(Transform parent, Vector3 pos)
+        private static void Rock(Transform parent, Vector3 pos, int index)
         {
             var visual = NodeRoot(parent, "Rock", pos, out var node, 0.6f);
-            var stone = Mat("Rock", new Color(0.6f, 0.62f, 0.66f));
-            int k = Mathf.Abs(Mathf.RoundToInt(pos.x * 7f + pos.z * 3f)) % 3;
-            MeshObj(MeshKit.Blob("Rock" + k, 300 + k, 0.28f), "Boulder", visual, new Vector3(0f, 0.45f, 0f), new Vector3(1.6f, 1.1f, 1.4f), stone);
-            MeshObj(MeshKit.Blob("Rock" + (k + 1) % 3, 300 + (k + 1) % 3, 0.28f), "Chunk", visual, new Vector3(0.6f, 0.25f, -0.4f), new Vector3(0.65f, 0.55f, 0.6f), stone);
+            var mesh = new MeshData();
+            mesh.Append(StyleGeometry.Rock(300 + index), new Vector3(0f, 0.45f, 0f), 0f, new Vector3(0.95f, 0.9f, 0.85f));
+            mesh.Append(StyleGeometry.Rock(400 + index), new Vector3(0.75f, 0.18f, -0.45f), 30f, Vector3.one * 0.42f);
+            NodeMesh(visual, "Boulder", mesh, 1f, index * 53f);
             SetNode(node, ResourceType.Stone, 3, 0.65f, 14f, 1.8f, 0.8f);
         }
 
-        /// <summary>An object showing a MeshKit mesh, with no collider.</summary>
-        private static GameObject MeshObj(Mesh mesh, string name, Transform parent, Vector3 localPos, Vector3 scale, Material mat)
+        /// <summary>Shows a style mesh under a resource node's visual (which shakes and shrinks, so not static).</summary>
+        private static void NodeMesh(Transform visual, string name, MeshData mesh, float scale, float yaw)
         {
-            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
-            if (parent) go.transform.SetParent(parent, false);
-            go.transform.localPosition = localPos;
-            go.transform.localScale = scale;
-            go.GetComponent<MeshFilter>().sharedMesh = mesh;
-            go.GetComponent<MeshRenderer>().sharedMaterial = mat;
-            return go;
+            var go = IslandStyle.CreateMeshObject(visual, name, visual.position, mesh, s_style, false, ShadowCastingMode.On);
+            go.transform.localScale = Vector3.one * scale;
+            go.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
         }
 
         /// <summary>
-        /// Trees, bushes, flowers and stones scattered on the meadow outside the fences, just for looks
-        /// (no colliders, nothing to gather). Same seed every time, so rebuilding gives the same layout.
+        /// Flowers, grass tufts, bushes, pebbles, a mushroom, a log and yellow flags on the islands (no colliders),
+        /// then the sea, scenery islands, floating islands and mountains around them, sky and post-processing.
+        /// Same seed every time, so rebuilding gives the same layout.
         /// </summary>
-        private static void BuildDecor()
+        private static void BuildScenery(Transform scenery, IslandStyle.Assets style, List<Vector3> keepClear, Transform sawmill)
         {
-            var root = new GameObject("Decor").transform;
             var rng = new System.Random(1234);
-            float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
-
-            // Fenced rectangles (x min, z min, x max, z max) plus a margin, kept clear.
-            var keepOut = new[] { new Vector4(-13.5f, -13.5f, 13.5f, 13.5f), new Vector4(10.5f, -7.5f, 29.5f, 11.5f), new Vector4(-13.5f, 10.5f, 5.5f, 27.5f) };
+            Swatch[] heads = { Swatch.FlowerYellow, Swatch.FlowerPurple, Swatch.FlowerWhite };
             bool Clear(float x, float z)
             {
-                foreach (var k in keepOut)
-                    if (x > k.x && x < k.z && z > k.y && z < k.w) return false;
+                foreach (var k in keepClear)
+                    if ((x - k.x) * (x - k.x) + (z - k.y) * (z - k.y) < k.z * k.z) return false;
                 return true;
             }
 
-            var greens = new[] { Mat("DecorGreen", new Color(0.36f, 0.6f, 0.28f)), Mat("DecorGreenDark", new Color(0.24f, 0.45f, 0.24f)), Mat("LeavesOrange", new Color(0.95f, 0.55f, 0.2f)) };
-            var trunk = Mat("Trunk", new Color(0.45f, 0.3f, 0.18f));
-            var bushMesh = MeshKit.Blob("Bush", 55, 0.15f);
-            var cone = MeshKit.Cone("Cone7", 7);
-            var flowers = new[] { Mat("FlowerWhite", new Color(0.97f, 0.95f, 0.9f)), Mat("FlowerPink", new Color(0.95f, 0.55f, 0.65f)), Mat("FlowerYellow", new Color(1f, 0.85f, 0.3f)) };
-            var pebble = Mat("Rock", new Color(0.6f, 0.62f, 0.66f));
-
-            int placed = 0, tries = 0;
-            while (placed < 140 && tries++ < 3000)
+            foreach (var island in new[] { CampLayout.Camp, CampLayout.Quarry, CampLayout.Grove })
             {
-                float x = R(-40f, 44f), z = R(-30f, 42f);
-                if (!Clear(x, z)) continue;
-                var pos = new Vector3(x, 0f, z);
-                float roll = (float)rng.NextDouble();
-                var item = new GameObject("Decor").transform;
-                item.SetParent(root, false);
-                item.position = pos;
-                item.rotation = Quaternion.Euler(0f, R(0f, 360f), 0f);
-                float size = R(0.8f, 1.3f);
-
-                if (roll < 0.3f)
+                var mesh = new MeshData();
+                Vector2 size = CampLayout.Size(island);
+                // A strip of flowers just inside the fence, and a few in the open.
+                int edge = Mathf.RoundToInt((size.x + size.y) * 2f / 1.6f), inner = Mathf.RoundToInt(size.x * size.y / 30f);
+                for (int n = 0, tries = 0; n < edge + inner && tries < 2000; tries++)
                 {
-                    MeshObj(MeshKit.Prism("Trunk6", 6), "Trunk", item, new Vector3(0f, 0.5f * size, 0f), new Vector3(0.3f, 0.5f, 0.3f) * size, trunk);
-                    MeshObj(cone, "Cone", item, new Vector3(0f, 0.8f * size, 0f), new Vector3(1.9f, 2.6f, 1.9f) * size, greens[1]);
+                    float x, z;
+                    if (n < edge)
+                    {
+                        float d = StyleGeometry.Range(rng, 0.75f, 1.5f);
+                        switch (rng.Next(4))
+                        {
+                            case 0: x = island.x + d; z = StyleGeometry.Range(rng, island.y + 0.8f, island.w - 0.8f); break;
+                            case 1: x = island.z - d; z = StyleGeometry.Range(rng, island.y + 0.8f, island.w - 0.8f); break;
+                            case 2: z = island.y + d; x = StyleGeometry.Range(rng, island.x + 0.8f, island.z - 0.8f); break;
+                            default: z = island.w - d; x = StyleGeometry.Range(rng, island.x + 0.8f, island.z - 0.8f); break;
+                        }
+                    }
+                    else
+                    {
+                        x = StyleGeometry.Range(rng, island.x + 2f, island.z - 2f);
+                        z = StyleGeometry.Range(rng, island.y + 2f, island.w - 2f);
+                    }
+                    if (!Clear(x, z)) continue;
+                    MeshData prop = rng.Next(3) == 0 ? StyleGeometry.GrassTuft(rng.Next()) : StyleGeometry.Flower(heads[rng.Next(heads.Length)]);
+                    mesh.Append(prop, new Vector3(x, 0f, z), StyleGeometry.Range(rng, 0f, 360f), Vector3.one);
+                    n++;
                 }
-                else if (roll < 0.5f)
+                // Bushes in the corners.
+                foreach (var corner in new[] { new Vector2(island.x + 1.4f, island.y + 1.4f), new Vector2(island.z - 1.4f, island.y + 1.4f),
+                             new Vector2(island.x + 1.4f, island.w - 1.4f), new Vector2(island.z - 1.4f, island.w - 1.4f) })
                 {
-                    MeshObj(MeshKit.Prism("Trunk6", 6), "Trunk", item, new Vector3(0f, 0.7f * size, 0f), new Vector3(0.3f, 0.7f, 0.3f) * size, trunk);
-                    MeshObj(MeshKit.Blob("Crown" + placed % 3, 100 + placed % 3, 0.12f), "Crown", item, new Vector3(0f, 2f * size, 0f), new Vector3(1.8f, 1.6f, 1.8f) * size, greens[placed % 2 == 0 ? 0 : 2]);
+                    if (Clear(corner.x, corner.y))
+                        mesh.Append(StyleGeometry.Bush(rng.Next()), new Vector3(corner.x, 0f, corner.y), StyleGeometry.Range(rng, 0f, 360f), Vector3.one);
                 }
-                else if (roll < 0.75f)
-                {
-                    MeshObj(bushMesh, "Bush", item, new Vector3(0f, 0.3f * size, 0f), new Vector3(1.2f, 0.8f, 1.1f) * size, greens[0]);
-                }
-                else if (roll < 0.9f)
-                {
-                    for (int f = 0; f < 5; f++)
-                        MeshObj(bushMesh, "Flower", item, new Vector3(R(-0.6f, 0.6f), 0.08f, R(-0.6f, 0.6f)), Vector3.one * 0.18f, flowers[f % flowers.Length]);
-                }
-                else
-                {
-                    MeshObj(MeshKit.Blob("Rock0", 300, 0.28f), "Stone", item, new Vector3(0f, 0.15f, 0f), new Vector3(0.7f, 0.4f, 0.6f) * size, pebble);
-                }
-                placed++;
+                IslandStyle.CreateMeshObject(scenery, "IslandDecor", Vector3.zero, mesh, s_style, true, ShadowCastingMode.On);
             }
-            foreach (Transform t in root) t.gameObject.isStatic = true;
+
+            // Loose stones on the quarry island, a mushroom and a log in the camp.
+            var props = new MeshData();
+            for (int n = 0, tries = 0; n < 10 && tries < 300; tries++)
+            {
+                var qr = CampLayout.Quarry;
+                float x = StyleGeometry.Range(rng, qr.x + 1.5f, qr.z - 1.5f), z = StyleGeometry.Range(rng, qr.y + 1.5f, qr.w - 1.5f);
+                if (!Clear(x, z)) continue;
+                props.Append(StyleGeometry.Rock(rng.Next()), new Vector3(x, 0.05f, z), StyleGeometry.Range(rng, 0f, 360f), Vector3.one * StyleGeometry.Range(rng, 0.18f, 0.3f));
+                n++;
+            }
+            props.Append(StyleGeometry.Mushroom(), new Vector3(-10.4f, 0f, 10.4f), 20f, Vector3.one);
+            props.Append(StyleGeometry.Mushroom(), new Vector3(-9.7f, 0f, 10.9f), 75f, Vector3.one * 0.6f);
+            props.Append(StyleGeometry.Log(2.2f, 0.3f), new Vector3(8.5f, 0f, 10.6f), 8f, Vector3.one);
+            // Yellow flags mark the market and the far ends of the bridges.
+            props.Append(StyleGeometry.Flag(2.8f), new Vector3(-8.1f, 0f, -5.4f), 0f, Vector3.one);
+            props.Append(StyleGeometry.Flag(2.6f), new Vector3(CampLayout.Quarry.x + 0.8f, 0f, -0.6f), 0f, Vector3.one);
+            props.Append(StyleGeometry.Flag(2.6f), new Vector3(-0.6f, 0f, CampLayout.Grove.y + 0.8f), 0f, Vector3.one);
+            IslandStyle.CreateMeshObject(scenery, "Props", Vector3.zero, props, s_style, true, ShadowCastingMode.On);
+
+            // The sawmill's flag only shows once it is built.
+            var flag = new MeshData();
+            flag.Append(StyleGeometry.Flag(3f), Vector3.zero, 0f, Vector3.one);
+            IslandStyle.CreateMeshObject(sawmill, "Flag", sawmill.position + new Vector3(-1.9f, 0f, 2.6f), flag, s_style, false, ShadowCastingMode.On);
+
+            // The world around the camp.
+            var world = new IslandStyle.Area { MinX = CampLayout.Camp.x, MinZ = CampLayout.Camp.y, MaxX = CampLayout.Quarry.z, MaxZ = CampLayout.Grove.w };
+            var islands = new List<Vector4> { CampLayout.Camp, CampLayout.Quarry, CampLayout.Grove };
+            var middle = new Vector3((world.MinX + world.MaxX) * 0.5f, 0f, (world.MinZ + world.MaxZ) * 0.5f);
+            IslandStyle.AddDecorIslands(scenery, world, islands, s_style, rng, count: 12, spread: 38f, clearance: 7f);
+            IslandStyle.AddFloatingIslands(scenery, world, islands, s_style, rng, count: 3, spread: 34f, clearance: 14f);
+            IslandStyle.AddMountains(scenery, middle, 150f, s_style, rng);
+            IslandStyle.AddWater(scenery, middle, style.Water);
+            IslandStyle.AddPostProcessing();
         }
 
         private static void BuildFx()
@@ -447,8 +509,8 @@ namespace TimberHaven.EditorTools
         {
             var root = new GameObject("Sawmill").transform;
             root.position = at;
-            var wood = Mat("Counter", new Color(0.6f, 0.38f, 0.22f));
-            var roof = Mat("SawmillRoof", new Color(0.3f, 0.45f, 0.65f));
+            var wood = Mat("Counter", new Color(0.71f, 0.53f, 0.35f));
+            var roof = Mat("SawmillRoof", new Color(0.8f, 0.36f, 0.26f));
 
             var building = new GameObject("Building").transform;
             building.SetParent(root, false);
@@ -509,7 +571,7 @@ namespace TimberHaven.EditorTools
         {
             var root = new GameObject("Unlock_" + id).transform;
             root.position = at;
-            var text = PadBase(root, Mat("UnlockPad", new Color(0.2f, 0.35f, 0.55f)), cam, out var bar);
+            var text = PadBase(root, Mat("UnlockPad", new Color(0.3f, 0.55f, 0.82f)), cam, out var bar);
             var pad = root.gameObject.AddComponent<UnlockPad>();
             SetField(pad, "unlockId", id);
             SetField(pad, "radius", 1.2f);
@@ -537,8 +599,8 @@ namespace TimberHaven.EditorTools
         {
             var root = new GameObject("Market").transform;
             root.position = at;
-            Prim(PrimitiveType.Cube, "Pad", root, new Vector3(0f, 0.03f, 0f), new Vector3(3f, 0.06f, 3f), Mat("MarketPad", new Color(0.35f, 0.65f, 0.35f)), false);
-            Prim(PrimitiveType.Cube, "Counter", root, new Vector3(0f, 0.5f, 2.1f), new Vector3(3f, 1f, 0.8f), Mat("Counter", new Color(0.6f, 0.38f, 0.22f)));
+            Prim(PrimitiveType.Cube, "Pad", root, new Vector3(0f, 0.03f, 0f), new Vector3(3f, 0.06f, 3f), Mat("MarketPad", new Color(0.9f, 0.74f, 0.42f)), false);
+            Prim(PrimitiveType.Cube, "Counter", root, new Vector3(0f, 0.5f, 2.1f), new Vector3(3f, 1f, 0.8f), Mat("Counter", new Color(0.71f, 0.53f, 0.35f)));
             Prim(PrimitiveType.Cube, "Awning", root, new Vector3(0f, 2.1f, 2.1f), new Vector3(3.4f, 0.15f, 1.3f), Mat("Awning", new Color(0.9f, 0.3f, 0.25f)), false);
             var pile = new GameObject("Pile").transform;
             pile.SetParent(root, false);
@@ -557,7 +619,7 @@ namespace TimberHaven.EditorTools
         {
             var root = new GameObject("Upgrade_" + id).transform;
             root.position = at;
-            var text = PadBase(root, Mat("UpgradePad", new Color(0.25f, 0.27f, 0.32f)), cam, out var bar);
+            var text = PadBase(root, Mat("UpgradePad", new Color(0.58f, 0.43f, 0.3f)), cam, out var bar);
             var pad = root.gameObject.AddComponent<UpgradePad>();
             SetField(pad, "upgradeId", id);
             SetField(pad, "radius", 1.2f);
@@ -711,7 +773,7 @@ namespace TimberHaven.EditorTools
             go.tag = "MainCamera";
             var cam = go.AddComponent<Camera>();
             cam.fieldOfView = 40f;
-            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.clearFlags = CameraClearFlags.Skybox;
             cam.backgroundColor = new Color(0.62f, 0.78f, 0.9f);
             go.AddComponent<AudioListener>();
             var offset = new Vector3(0f, 22f, -13f);
@@ -1001,7 +1063,7 @@ namespace TimberHaven.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void EnsureFolder(string path)
+        internal static void EnsureFolder(string path)
         {
             if (AssetDatabase.IsValidFolder(path)) return;
             string parent = Path.GetDirectoryName(path).Replace('\\', '/');
