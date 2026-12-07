@@ -11,7 +11,7 @@ namespace EchoRun.Player
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
     [DisallowMultipleComponent]
-    public sealed class PlayerMotor : MonoBehaviour
+    public sealed class PlayerMotor : MonoBehaviour, IStickmanMotionSource
     {
         [Tooltip("Movement tuning asset. Required.")]
         [SerializeField] private PlayerMovementSettings settings;
@@ -34,6 +34,7 @@ namespace EchoRun.Player
         public int AirJumpsUsed => _model != null ? _model.AirJumpsUsed : 0;
         public float DashCooldownRemaining => _model != null ? _model.DashCooldownRemaining : 0f;
         public PlayerMovementSettings Settings => settings;
+        public float RunSpeed => settings != null ? settings.runSpeed : 6f;
 
         private CharacterController _controller;
         private IPlayerInput _input;

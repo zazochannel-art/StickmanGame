@@ -11,7 +11,7 @@ Unity 6.3 LTS · URP · Input System · Cinemachine 3 · CharacterController · 
 | Milestone | Scope | Status |
 |---|---|---|
 | 1 | Project architecture, stickman, camera, movement, jump, double jump, dash | In review — see [Docs/Milestone1.md](Docs/Milestone1.md) |
-| 2 | EchoRecorder, EchoPlayback, EchoManager | Not started |
+| 2 | EchoRecorder, EchoPlayback, EchoManager | In review — see [Docs/Milestone2.md](Docs/Milestone2.md) |
 | 3 | Pressure plates, bridge, complete tutorial level | Not started |
 | 4 | Menus, touch controls, checkpoints, saving | Not started |
 | 5 | Online co-op (Netcode, Lobby, Relay) | Not started |
@@ -27,10 +27,11 @@ Assets/
   Art/ Animations/ Audio/ Materials/ Prefabs/ Scenes/
   Settings/Input/EchoRunControls.inputactions   Input System actions (Move, Look, Jump, Dash)
   Settings/Player/                              PlayerMovementSettings asset (created by the setup tool)
+  Settings/Echo/                                EchoSettings asset (created by the setup tool)
   Scripts/                                      EchoRun runtime assembly
     Player/ Echo/ Gameplay/ UI/ Levels/ Multiplayer/ SaveSystem/
   Editor/                                       EchoRun.Editor assembly (setup tools)
-  Tests/EditMode/                               Unit tests for the movement rules
+  Tests/EditMode/                               Unit tests for the movement rules and the Echo buffer
 Docs/                                           Milestone reports and setup guides
 ```
 

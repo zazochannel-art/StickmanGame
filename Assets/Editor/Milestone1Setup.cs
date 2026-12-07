@@ -20,17 +20,17 @@ namespace EchoRun.EditorTools
     /// </summary>
     public static class Milestone1Setup
     {
-        private const string MaterialsFolder = "Assets/Materials";
-        private const string PrefabsFolder = "Assets/Prefabs";
-        private const string ScenesFolder = "Assets/Scenes";
+        internal const string MaterialsFolder = "Assets/Materials";
+        internal const string PrefabsFolder = "Assets/Prefabs";
+        internal const string ScenesFolder = "Assets/Scenes";
         private const string PlayerSettingsFolder = "Assets/Settings/Player";
 
-        private const string InputActionsPath = "Assets/Settings/Input/EchoRunControls.inputactions";
+        internal const string InputActionsPath = "Assets/Settings/Input/EchoRunControls.inputactions";
         private const string MovementSettingsPath = PlayerSettingsFolder + "/DefaultPlayerMovementSettings.asset";
-        private const string PlayerPrefabPath = PrefabsFolder + "/Player.prefab";
-        private const string ScenePath = ScenesFolder + "/M1_MovementTest.unity";
+        internal const string PlayerPrefabPath = PrefabsFolder + "/Player.prefab";
+        internal const string ScenePath = ScenesFolder + "/M1_MovementTest.unity";
 
-        private const string UrpLitShader = "Universal Render Pipeline/Lit";
+        internal const string UrpLitShader = "Universal Render Pipeline/Lit";
 
         private struct InputRefs
         {
@@ -77,7 +77,7 @@ namespace EchoRun.EditorTools
 
         // ------------------------------------------------------------------ validation
 
-        private static bool ValidateEnvironment(bool showSuccessDialog)
+        internal static bool ValidateEnvironment(bool showSuccessDialog)
         {
             var problems = new List<string>();
 
@@ -145,7 +145,7 @@ namespace EchoRun.EditorTools
             };
         }
 
-        private static Material LoadOrCreateMaterial(string name, Color color, float smoothness)
+        internal static Material LoadOrCreateMaterial(string name, Color color, float smoothness)
         {
             string path = $"{MaterialsFolder}/{name}.mat";
             var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -231,9 +231,21 @@ namespace EchoRun.EditorTools
             cameraTarget.SetParent(root.transform, false);
             cameraTarget.localPosition = new Vector3(0f, 1.5f, 0f);
 
-            // ---- Placeholder stickman. All visual parts hang off pivots so the animator only rotates pivots.
+            BuildStickmanVisual(root.transform, mat, motor);
+
+            return root;
+        }
+
+        /// <summary>
+        /// Builds the placeholder stickman under <paramref name="parent"/> and wires a
+        /// <see cref="StickmanProceduralAnimator"/> to <paramref name="motionSource"/>. Shared by the
+        /// player (Milestone 1) and the Echo clone (Milestone 2).
+        /// </summary>
+        internal static StickmanProceduralAnimator BuildStickmanVisual(Transform parent, Material mat, MonoBehaviour motionSource)
+        {
+            // All visual parts hang off pivots so the animator only rotates pivots.
             var visual = new GameObject("Visual").transform;
-            visual.SetParent(root.transform, false);
+            visual.SetParent(parent, false);
 
             var body = new GameObject("Body").transform; // pivot at the hips / centre of mass
             body.SetParent(visual, false);
@@ -257,11 +269,10 @@ namespace EchoRun.EditorTools
 
             var animator = visual.gameObject.AddComponent<StickmanProceduralAnimator>();
             SetFields(animator,
-                ("motor", motor), ("body", body),
+                ("motionSource", motionSource), ("body", body),
                 ("leftArm", leftArm), ("rightArm", rightArm),
                 ("leftLeg", leftLeg), ("rightLeg", rightLeg));
-
-            return root;
+            return animator;
         }
 
         private static Transform CreatePivot(string name, Transform parent, Vector3 localPosition)
@@ -281,7 +292,7 @@ namespace EchoRun.EditorTools
             t.localPosition = offset + new Vector3(0f, hangsDown ? -length * 0.5f : length * 0.5f, 0f);
         }
 
-        private static Transform CreatePrimitive(PrimitiveType type, string name, Transform parent, Material mat)
+        internal static Transform CreatePrimitive(PrimitiveType type, string name, Transform parent, Material mat)
         {
             GameObject go = GameObject.CreatePrimitive(type);
             go.name = name;
@@ -465,7 +476,7 @@ namespace EchoRun.EditorTools
 
         // ------------------------------------------------------------------ helpers
 
-        private static void AddSceneToBuildSettings(string path)
+        internal static void AddSceneToBuildSettings(string path)
         {
             var scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
             if (scenes.Exists(s => s.path == path)) return;
@@ -473,7 +484,7 @@ namespace EchoRun.EditorTools
             EditorBuildSettings.scenes = scenes.ToArray();
         }
 
-        private static void EnsureFolder(string path)
+        internal static void EnsureFolder(string path)
         {
             if (AssetDatabase.IsValidFolder(path)) return;
             string parent = System.IO.Path.GetDirectoryName(path)?.Replace('\\', '/');
@@ -482,7 +493,7 @@ namespace EchoRun.EditorTools
         }
 
         /// <summary>Assigns private [SerializeField] fields through SerializedObject so the values are saved.</summary>
-        private static void SetFields(Object target, params (string field, object value)[] values)
+        internal static void SetFields(Object target, params (string field, object value)[] values)
         {
             if (target == null) return;
             var so = new SerializedObject(target);
