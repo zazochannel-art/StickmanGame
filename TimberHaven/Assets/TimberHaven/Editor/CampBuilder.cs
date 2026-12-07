@@ -382,6 +382,47 @@ namespace TimberHaven.EditorTools
             // Hut at (-9.6, -2): a tent and a barrel behind it, by the west shore.
             Prop("tent", -10.2f, -5.6f, 30f, ModelKit.Fit.Width, 1.9f, 1.3f);
             Prop("barrel", -11f, 0.4f, 0f, ModelKit.Fit.Height, 0.9f, 0.6f);
+
+            // Kenney survival and nature kits.
+            Prop("Kenney/Survival/chest", -8.6f, -6.1f, 90f, ModelKit.Fit.Width, 1f, 0.8f);
+            Prop("Kenney/Survival/campfire-pit", -8.2f, -4.6f, 0f, ModelKit.Fit.Width, 1.1f, 0.8f);
+            Prop("Kenney/Survival/workbench", 9.6f, 6.4f, -90f, ModelKit.Fit.Width, 1.5f, 1f);
+            Prop("Kenney/Nature/log_stackLarge", 1.2f, 7f, 90f, ModelKit.Fit.Width, 1.8f, 1.1f);
+            Prop("Kenney/Survival/signpost", 10.4f, -0.6f, -90f, ModelKit.Fit.Height, 1.5f, 0.5f);
+            Prop("Kenney/Survival/signpost", 0.4f, 10.4f, 180f, ModelKit.Fit.Height, 1.5f, 0.5f);
+            Prop("Kenney/Survival/bucket", -10.9f, -0.5f, 0f, ModelKit.Fit.Height, 0.45f, 0.4f);
+            Prop("Kenney/Nature/stump_round", 6.2f, -4.8f, 0f, ModelKit.Fit.Width, 0.8f, 0.6f);
+            Prop("Kenney/Nature/mushroom_redGroup", -11f, 10.6f, 0f, ModelKit.Fit.Width, 0.8f, 0.5f);
+            // Autumn trees in the corners (look only; the gatherable trees stay the pines).
+            Prop("Kenney/Nature/tree_oak_fall", -10.5f, 10f, 0f, ModelKit.Fit.Height, 3.6f, 1.4f);
+            Prop("Kenney/Nature/tree_fat_fall", 10.4f, 10.3f, 40f, ModelKit.Fit.Height, 3.2f, 1.4f);
+            Prop("Kenney/Nature/tree_default_fall", 10.6f, -5f, 80f, ModelKit.Fit.Height, 3.4f, 1.2f);
+            Prop("Kenney/Nature/tree_oak_fall", 3f, 27.6f, 20f, ModelKit.Fit.Height, 3.8f, 1.4f);
+            Prop("Kenney/Nature/tree_fat_fall", 29.5f, 8.5f, 0f, ModelKit.Fit.Height, 3.2f, 1.4f);
+            Prop("Kenney/Nature/stump_round", 16.5f, 8.8f, 30f, ModelKit.Fit.Width, 0.8f, 0.6f);
+            Prop("Kenney/Nature/mushroom_redGroup", -10.8f, 28f, 0f, ModelKit.Fit.Width, 0.8f, 0.5f);
+
+            // Animals that hop around (Kenney cube pets).
+            Animal(props, "Kenney/CubePets/animal-bunny", 7.5f, -3f, 0.7f, 2.5f);
+            Animal(props, "Kenney/CubePets/animal-chick", -0.5f, -10.4f, 0.5f, 1.5f);
+            Animal(props, "Kenney/CubePets/animal-beaver", 29f, -4.2f, 0.7f, 1.2f);
+            Animal(props, "Kenney/CubePets/animal-deer", -6f, 27.5f, 1.1f, 1.5f);
+            Animal(props, "Kenney/CubePets/animal-fox", 2.5f, 21.5f, 0.8f, 1.5f);
+        }
+
+        private static void Animal(Transform parent, string model, float x, float z, float height, float radius)
+        {
+            if (!ModelKit.Has(model)) return;
+            var root = new GameObject(ModelKit.Name(model)).transform;
+            root.SetParent(parent, false);
+            root.position = new Vector3(x, 0f, z);
+            root.rotation = Quaternion.Euler(0f, (x * 37f + z * 53f) % 360f, 0f);
+            var visual = new GameObject("Visual").transform;
+            visual.SetParent(root, false);
+            ModelKit.Spawn(visual, model, Vector3.zero, 0f, ModelKit.Fit.Height, height);
+            var wander = root.gameObject.AddComponent<AnimalWander>();
+            SetField(wander, "visual", visual);
+            SetField(wander, "radius", radius);
         }
 
         /// <summary>A palette-material mesh as a child of <paramref name="parent"/> (not static: pads and buildings get switched on and off).</summary>
@@ -705,7 +746,37 @@ namespace TimberHaven.EditorTools
             var harvester = go.AddComponent<PlayerHarvester>();
             SetField(harvester, "stack", stack);
             SetField(harvester, "toolPivot", toolPivot);
+
+            // Pickaxe for rocks and metal tools after the Axe upgrade (Kenney survival kit), if the models exist.
+            var axe = toolPivot.Find(ModelKit.Name(AxeModel) + "Holder");
+            if (axe != null)
+            {
+                var look = go.AddComponent<ToolLook>();
+                SetField(look, "harvester", harvester);
+                SetField(look, "axe", axe.gameObject);
+                SetField(look, "axeUpgraded", HandTool(toolPivot, "Kenney/Survival/tool-axe-upgraded"));
+                SetField(look, "pickaxe", HandTool(toolPivot, "Kenney/Survival/tool-pickaxe"));
+                SetField(look, "pickaxeUpgraded", HandTool(toolPivot, "Kenney/Survival/tool-pickaxe-upgraded"));
+            }
             return stack;
+        }
+
+        private const string AxeModel = "Kenney/Survival/tool-axe";
+
+        /// <summary>
+        /// A tool model in the stickman's hand: handle end at the hand, handle pointing forward (+Z),
+        /// head pointing down so the swing chops. Returns the holder, or null if the model is missing.
+        /// </summary>
+        private static GameObject HandTool(Transform toolPivot, string model)
+        {
+            if (!ModelKit.Has(model)) return null;
+            var holder = new GameObject(ModelKit.Name(model) + "Holder").transform;
+            holder.SetParent(toolPivot, false);
+            holder.localPosition = new Vector3(0.08f, -0.38f, 0.05f);
+            // Model axes: +Y handle, -X head. In the hand: +Y -> +Z (forward), +X -> +Y, so the head points down.
+            holder.localRotation = Quaternion.LookRotation(Vector3.right, Vector3.forward);
+            ModelKit.Spawn(holder, model, Vector3.zero, 0f, ModelKit.Fit.Height, 0.7f, false, false);
+            return holder.gameObject;
         }
 
         /// <summary>Stickman body built from primitives: head, body, legs, left arm, an axe arm that swings, and a pack.</summary>
@@ -723,8 +794,11 @@ namespace TimberHaven.EditorTools
             toolPivot.SetParent(visual, false);
             toolPivot.localPosition = new Vector3(0.22f, 1.25f, 0.05f);
             Prim(PrimitiveType.Capsule, "ArmR", toolPivot, new Vector3(0.05f, -0.22f, 0.05f), new Vector3(0.09f, 0.22f, 0.09f), ink, false);
-            Prim(PrimitiveType.Cube, "Handle", toolPivot, new Vector3(0.08f, -0.35f, 0.3f), new Vector3(0.06f, 0.06f, 0.5f), Mat("Trunk", new Color(0.45f, 0.3f, 0.18f)), false);
-            Prim(PrimitiveType.Cube, "Blade", toolPivot, new Vector3(0.08f, -0.28f, 0.52f), new Vector3(0.04f, 0.22f, 0.14f), Mat("Steel", new Color(0.8f, 0.82f, 0.86f)), false);
+            if (HandTool(toolPivot, AxeModel) == null)
+            {
+                Prim(PrimitiveType.Cube, "Handle", toolPivot, new Vector3(0.08f, -0.35f, 0.3f), new Vector3(0.06f, 0.06f, 0.5f), Mat("Trunk", new Color(0.45f, 0.3f, 0.18f)), false);
+                Prim(PrimitiveType.Cube, "Blade", toolPivot, new Vector3(0.08f, -0.28f, 0.52f), new Vector3(0.04f, 0.22f, 0.14f), Mat("Steel", new Color(0.8f, 0.82f, 0.86f)), false);
+            }
 
             Prim(PrimitiveType.Cube, "Backpack", visual, new Vector3(0f, 1.05f, -0.22f), new Vector3(0.4f, 0.5f, 0.2f), pack, false);
             anchor = new GameObject("StackAnchor").transform;
@@ -833,7 +907,8 @@ namespace TimberHaven.EditorTools
 
             var plank = new GameObject("PlankItem").AddComponent<StackItem>();
             plank.transform.SetParent(pool.transform, false);
-            Prim(PrimitiveType.Cube, "Board", plank.transform, new Vector3(0f, 0.07f, 0f), new Vector3(0.75f, 0.12f, 0.28f), Mat("Plank", new Color(0.9f, 0.72f, 0.45f)), false);
+            if (ModelKit.Spawn(plank.transform, "Kenney/Survival/resource-planks", Vector3.zero, 90f, ModelKit.Fit.Width, 0.75f, false, false) == null)
+                Prim(PrimitiveType.Cube, "Board", plank.transform, new Vector3(0f, 0.07f, 0f), new Vector3(0.75f, 0.12f, 0.28f), Mat("Plank", new Color(0.9f, 0.72f, 0.45f)), false);
 
             SetField(pool, "woodTemplate", wood);
             SetField(pool, "plankTemplate", plank);

@@ -5,7 +5,9 @@ using UnityEngine.Rendering;
 namespace TimberHaven.EditorTools
 {
     /// <summary>
-    /// Places the CC0 KayKit models (ThirdParty/KayKit) in the camp scene.
+    /// Places the CC0 third-party models (ThirdParty/KayKit and ThirdParty/Kenney) in the camp scene.
+    /// A plain name such as "tree_single_A" is a KayKit model; a path such as "Kenney/Survival/tool-axe"
+    /// means ThirdParty/Kenney/Survival/Models/tool-axe (.fbx or .obj) with the first texture in that pack's Textures folder.
     /// Every model is fitted to a size in metres from its measured bounds, stands with its
     /// bottom centre on the given point, and shares one material that uses the pack's colour atlas.
     /// <see cref="Spawn"/> returns null when a model file is missing, so callers can fall back to the
@@ -13,18 +15,18 @@ namespace TimberHaven.EditorTools
     /// </summary>
     internal static class ModelKit
     {
-        internal const string Folder = "Assets/TimberHaven/ThirdParty/KayKit";
-        private const string AtlasPath = Folder + "/Textures/hexagons_medieval.png";
-        private const string MaterialPath = IslandStyle.ArtFolder + "/M_KayKit.mat";
+        internal const string ThirdParty = "Assets/TimberHaven/ThirdParty";
+        private const string DefaultPack = "KayKit";
 
         internal enum Fit { Height, Width }
 
-        private static Material s_material;
+        private static readonly System.Collections.Generic.Dictionary<string, Material> s_materials =
+            new System.Collections.Generic.Dictionary<string, Material>();
 
         /// <summary>Call once at the start of a build, so a rebuild picks up a changed pack.</summary>
-        internal static void Reset() => s_material = null;
+        internal static void Reset() => s_materials.Clear();
 
-        internal static bool Has(string model) => AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath(model)) != null;
+        internal static bool Has(string model) => Load(model) != null;
 
         /// <summary>
         /// Adds <paramref name="model"/> under <paramref name="parent"/> at <paramref name="localPos"/>,
@@ -33,10 +35,10 @@ namespace TimberHaven.EditorTools
         /// </summary>
         internal static GameObject Spawn(Transform parent, string model, Vector3 localPos, float yaw, Fit fit, float size, bool isStatic = false, bool shadows = true)
         {
-            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath(model));
+            var asset = Load(model);
             if (asset == null) return null;
 
-            var root = new GameObject(model).transform;
+            var root = new GameObject(Name(model)).transform;
             root.SetParent(parent, false);
             root.localPosition = localPos;
             root.localRotation = Quaternion.Euler(0f, yaw, 0f);
@@ -61,7 +63,7 @@ namespace TimberHaven.EditorTools
             body.transform.localScale = body.transform.localScale * scale;
             body.transform.localPosition = new Vector3(-b.center.x, -b.min.y, -b.center.z) * scale;
 
-            var material = SharedMaterial();
+            var material = PackMaterial(Pack(model));
             foreach (var r in renderers)
             {
                 var shared = r.sharedMaterials;
@@ -77,15 +79,39 @@ namespace TimberHaven.EditorTools
             return root.gameObject;
         }
 
-        private static string ModelPath(string model) => Folder + "/Models/" + model + ".fbx";
-
-        private static Material SharedMaterial()
+        /// <summary>"Kenney/Survival/tool-axe" gives "Kenney/Survival"; a plain name gives "KayKit".</summary>
+        internal static string Pack(string model)
         {
-            if (s_material != null) return s_material;
+            int slash = model.LastIndexOf('/');
+            return slash < 0 ? DefaultPack : model.Substring(0, slash);
+        }
+
+        internal static string Name(string model) => model.Substring(model.LastIndexOf('/') + 1);
+
+        private static GameObject Load(string model)
+        {
+            string basePath = ThirdParty + "/" + Pack(model) + "/Models/" + Name(model);
+            return AssetDatabase.LoadAssetAtPath<GameObject>(basePath + ".fbx")
+                ?? AssetDatabase.LoadAssetAtPath<GameObject>(basePath + ".obj");
+        }
+
+        /// <summary>One URP Lit material per pack, using the pack's colour texture.</summary>
+        private static Material PackMaterial(string pack)
+        {
+            if (s_materials.TryGetValue(pack, out var cached) && cached != null) return cached;
             CampBuilder.EnsureFolder(IslandStyle.ArtFolder);
-            var atlas = AssetDatabase.LoadAssetAtPath<Texture2D>(AtlasPath);
-            s_material = IslandStyle.LoadOrCreateLit(MaterialPath, atlas, 0.1f);
-            return s_material;
+            Texture2D atlas = null;
+            string textures = ThirdParty + "/" + pack + "/Textures";
+            if (AssetDatabase.IsValidFolder(textures))
+                foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { textures }))
+                {
+                    atlas = AssetDatabase.LoadAssetAtPath<Texture2D>(AssetDatabase.GUIDToAssetPath(guid));
+                    if (atlas != null) break;
+                }
+            string path = IslandStyle.ArtFolder + "/M_" + pack.Replace('/', '_') + ".mat";
+            var material = IslandStyle.LoadOrCreateLit(path, atlas, 0.1f);
+            s_materials[pack] = material;
+            return material;
         }
     }
 }
