@@ -17,8 +17,8 @@ namespace EchoRun.EditorTools
     public static class Milestone2Setup
     {
         private const string EchoSettingsFolder = "Assets/Settings/Echo";
-        private const string EchoSettingsPath = EchoSettingsFolder + "/DefaultEchoSettings.asset";
-        private const string EchoPrefabPath = Milestone1Setup.PrefabsFolder + "/Echo.prefab";
+        internal const string EchoSettingsPath = EchoSettingsFolder + "/DefaultEchoSettings.asset";
+        internal const string EchoPrefabPath = Milestone1Setup.PrefabsFolder + "/Echo.prefab";
         private const string EchoMaterialPath = Milestone1Setup.MaterialsFolder + "/M_Echo.mat";
 
         private static readonly Color EchoColor = new Color(0.25f, 0.65f, 1f, 0.38f);
@@ -59,7 +59,7 @@ namespace EchoRun.EditorTools
 
         // ------------------------------------------------------------------ assets
 
-        private static InputActionReference FindAction(string mapSlashAction)
+        internal static InputActionReference FindAction(string mapSlashAction)
         {
             foreach (Object asset in AssetDatabase.LoadAllAssetsAtPath(Milestone1Setup.InputActionsPath))
             {
@@ -69,7 +69,7 @@ namespace EchoRun.EditorTools
             return null;
         }
 
-        private static EchoSettings LoadOrCreateEchoSettings()
+        internal static EchoSettings LoadOrCreateEchoSettings()
         {
             var settings = AssetDatabase.LoadAssetAtPath<EchoSettings>(EchoSettingsPath);
             if (settings != null) return settings;
@@ -83,7 +83,7 @@ namespace EchoRun.EditorTools
         /// URP Lit set to Transparent / Alpha blend, unlit-looking blue glow. The property and keyword
         /// set below is what the URP material inspector writes when Surface Type = Transparent.
         /// </summary>
-        private static Material LoadOrCreateEchoMaterial()
+        internal static Material LoadOrCreateEchoMaterial()
         {
             var existing = AssetDatabase.LoadAssetAtPath<Material>(EchoMaterialPath);
             if (existing != null) return existing;

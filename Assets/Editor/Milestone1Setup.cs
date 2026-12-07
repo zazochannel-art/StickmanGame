@@ -26,7 +26,7 @@ namespace EchoRun.EditorTools
         private const string PlayerSettingsFolder = "Assets/Settings/Player";
 
         internal const string InputActionsPath = "Assets/Settings/Input/EchoRunControls.inputactions";
-        private const string MovementSettingsPath = PlayerSettingsFolder + "/DefaultPlayerMovementSettings.asset";
+        internal const string MovementSettingsPath = PlayerSettingsFolder + "/DefaultPlayerMovementSettings.asset";
         internal const string PlayerPrefabPath = PrefabsFolder + "/Player.prefab";
         internal const string ScenePath = ScenesFolder + "/M1_MovementTest.unity";
 
@@ -38,7 +38,7 @@ namespace EchoRun.EditorTools
             public bool IsComplete => Move != null && Look != null && Jump != null && Dash != null;
         }
 
-        private struct Materials
+        internal struct Materials
         {
             public Material Stickman, Ground, Platform, Accent, Hazard;
         }
@@ -133,7 +133,7 @@ namespace EchoRun.EditorTools
             return refs;
         }
 
-        private static Materials CreateMaterials()
+        internal static Materials CreateMaterials()
         {
             return new Materials
             {
@@ -353,7 +353,7 @@ namespace EchoRun.EditorTools
             Debug.Log($"[Echo Run] Milestone 1 test scene created at {ScenePath}. Press Play: WASD/left stick move, Space/A jump (press again in the air to double jump), Left Shift/RMB/B dash, mouse/right stick orbit the camera, Esc frees the cursor.");
         }
 
-        private static CinemachineInputAxisController CreateFollowCamera(Transform target, InputActionReference look)
+        internal static CinemachineInputAxisController CreateFollowCamera(Transform target, InputActionReference look)
         {
             var go = new GameObject("PlayerFollowCamera");
             go.transform.position = target.position + new Vector3(0f, 1.5f, -5f);
@@ -463,7 +463,7 @@ namespace EchoRun.EditorTools
             return startZ + length;
         }
 
-        private static void Block(Transform parent, string name, Vector3 center, Vector3 size, Material mat, Quaternion? rotation = null)
+        internal static void Block(Transform parent, string name, Vector3 center, Vector3 size, Material mat, Quaternion? rotation = null)
         {
             GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = name;

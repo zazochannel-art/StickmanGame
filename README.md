@@ -12,7 +12,7 @@ Unity 6.3 LTS · URP · Input System · Cinemachine 3 · CharacterController · 
 |---|---|---|
 | 1 | Project architecture, stickman, camera, movement, jump, double jump, dash | In review — see [Docs/Milestone1.md](Docs/Milestone1.md) |
 | 2 | EchoRecorder, EchoPlayback, EchoManager | In review — see [Docs/Milestone2.md](Docs/Milestone2.md) |
-| 3 | Pressure plates, bridge, complete tutorial level | Not started |
+| 3 | Pressure plates, bridge, complete tutorial level | In review — see [Docs/Milestone3.md](Docs/Milestone3.md) |
 | 4 | Menus, touch controls, checkpoints, saving | Not started |
 | 5 | Online co-op (Netcode, Lobby, Relay) | Not started |
 | 6 | Optimisation, testing, Android build | Not started |
