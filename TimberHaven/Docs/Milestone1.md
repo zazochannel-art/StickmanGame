@@ -38,7 +38,7 @@ All prices and values can be changed in `Assets/TimberHaven/Generated/GameBalanc
 5. Menu **Timber Haven > Build Camp Scene**. It creates `Assets/TimberHaven/Scenes/Camp.unity`, the materials and the balance asset, and adds the scene to Build Settings.
 6. Press Play. In the Editor, move with WASD or arrow keys, or drag with the mouse to use the joystick.
 
-To start over: the red **Reset save** button in Play mode (shown only in the Editor and development builds), or **Timber Haven > Reset Save Data**.
+To start over: **Settings > Reset progress** in the game (tap twice), or **Timber Haven > Reset Save Data**. (Milestone 1 had a red dev button for this; Milestone 4 replaced it.)
 
 ## Checklist to try in Unity
 

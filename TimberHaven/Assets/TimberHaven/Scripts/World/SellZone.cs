@@ -25,6 +25,7 @@ namespace TimberHaven.World
         }
 
         public float Radius => radius;
+        public Vector3 PilePosition => pile ? pile.position : transform.position;
 
         /// <summary>Flies an item to the stall and pays for it on arrival. Used by the player and by helpers.</summary>
         public void Sell(StackItem item)

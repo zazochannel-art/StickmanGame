@@ -10,6 +10,9 @@ namespace TimberHaven.World
     public sealed class ResourceNode : MonoBehaviour
     {
         private static readonly List<ResourceNode> s_active = new List<ResourceNode>();
+        /// <summary>Raised for every hit by anyone (player or helper), with the number of items taken.</summary>
+        public static event System.Action<ResourceNode, int> Harvested;
+
         /// <summary>All enabled nodes in the scene.</summary>
         public static IReadOnlyList<ResourceNode> Active => s_active;
 
@@ -76,6 +79,7 @@ namespace TimberHaven.World
             _remaining -= taken;
             _shake = 1f;
             if (_remaining == 0) _regrowAt = Time.time + regrowSeconds;
+            Harvested?.Invoke(this, taken);
             return taken;
         }
 

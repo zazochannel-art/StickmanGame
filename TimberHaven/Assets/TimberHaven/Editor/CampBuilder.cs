@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using System.IO;
 using TimberHaven.CameraRig;
+using TimberHaven.Audio;
 using TimberHaven.Economy;
+using TimberHaven.Fx;
 using TimberHaven.Helpers;
 using TimberHaven.Items;
 using TimberHaven.Player;
@@ -53,7 +55,7 @@ namespace TimberHaven.EditorTools
 
             BuildItemPool();
             var cam = BuildCamera();
-            var hud = BuildHud(out var joystick, out var coinText, out var coinPunch, out var stackText);
+            var hud = BuildHud(out var joystick, out var coinText, out var coinPunch, out var stackText, out var coinIcon, out var settingsButton);
             var player = BuildPlayer(joystick, cam.transform);
             SetField(cam.GetComponent<CameraFollow>(), "target", player.transform);
 
@@ -64,8 +66,22 @@ namespace TimberHaven.EditorTools
             SetField(stackCounter, "stack", player);
             SetField(stackCounter, "text", stackText);
 
+            // Flying coins sit on top of the HUD.
+            var flyLayer = UiRect("CoinFly", hud.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var coinFly = flyLayer.gameObject.AddComponent<CoinFlyFx>();
+            SetField(coinFly, "target", coinIcon);
+            SetField(coinFly, "coinSprite", AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd"));
+            BuildMenus(settingsButton);
+
+            // Sound, particles, and the glue that plays them on game events.
+            new GameObject("Audio").AddComponent<AudioManager>();
+            BuildFx();
+            var feedback = new GameObject("GameFeedback").AddComponent<GameFeedback>();
+            SetField(feedback, "player", player);
+            SetField(feedback, "coinFly", coinFly);
+
             // ---- Ground and fences. Camp: x,z in [-12, 12]. Quarry east of it, Pine Grove north of it.
-            Ground("Meadow", new Vector3(0f, -0.6f, 6f), new Vector3(120f, 1f, 120f), new Color(0.55f, 0.68f, 0.32f));
+            Ground("Meadow", new Vector3(0f, -0.6f, 6f), new Vector3(120f, 1f, 120f), new Color(0.5f, 0.7f, 0.33f));
             Ground("CampGround", new Vector3(0f, -0.5f, 0f), new Vector3(24f, 1f, 24f), new Color(0.78f, 0.62f, 0.45f));
             Ground("QuarryGround", new Vector3(20f, -0.52f, 2f), new Vector3(16f, 1f, 16f), new Color(0.62f, 0.58f, 0.54f));
             Ground("GroveGround", new Vector3(-4f, -0.52f, 19f), new Vector3(16f, 1f, 14f), new Color(0.42f, 0.55f, 0.3f));
@@ -89,6 +105,8 @@ namespace TimberHaven.EditorTools
             var northGate = Gate("GroveGate", new Vector3(2f, 0f, 12f), false);
             var quarrySign = AreaSign("QuarrySign", new Vector3(20f, 0.1f, 2f), cam.transform);
             var groveSign = AreaSign("GroveSign", new Vector3(-4f, 0.1f, 19f), cam.transform);
+
+            BuildDecor();
 
             // ---- Camp content (free from the start).
             var campTrees = new GameObject("CampTrees").transform;
@@ -255,8 +273,9 @@ namespace TimberHaven.EditorTools
                 Mat("LeavesYellow", new Color(0.97f, 0.78f, 0.3f)),
             };
             var visual = NodeRoot(parent, "Tree", pos, out var node, 0.3f);
-            Prim(PrimitiveType.Cylinder, "Trunk", visual, new Vector3(0f, 0.7f, 0f), new Vector3(0.35f, 0.7f, 0.35f), Mat("Trunk", new Color(0.45f, 0.3f, 0.18f)), false);
-            Prim(PrimitiveType.Sphere, "Crown", visual, new Vector3(0f, 2.1f, 0f), new Vector3(1.7f, 1.6f, 1.7f), leaves[index % leaves.Length], false);
+            MeshObj(MeshKit.Prism("Trunk6", 6), "Trunk", visual, new Vector3(0f, 0.7f, 0f), new Vector3(0.35f, 0.7f, 0.35f), Mat("Trunk", new Color(0.45f, 0.3f, 0.18f)));
+            MeshObj(MeshKit.Blob("Crown" + index % 3, 100 + index % 3, 0.12f), "Crown", visual, new Vector3(0f, 2.1f, 0f), new Vector3(1.8f, 1.6f, 1.8f), leaves[index % leaves.Length]);
+            MeshObj(MeshKit.Blob("CrownSmall", 7, 0.12f), "Crown2", visual, new Vector3(0.45f, 2.6f, -0.2f), new Vector3(0.9f, 0.8f, 0.9f), leaves[index % leaves.Length]);
             SetNode(node, ResourceType.Wood, 4, 0.45f, 9f, 1.7f, 1.2f);
         }
 
@@ -264,10 +283,11 @@ namespace TimberHaven.EditorTools
         {
             var visual = NodeRoot(parent, "Pine", pos, out var node, 0.3f);
             var green = Mat("PineNeedles", new Color(0.2f, 0.45f, 0.28f));
-            Prim(PrimitiveType.Cylinder, "Trunk", visual, new Vector3(0f, 0.6f, 0f), new Vector3(0.35f, 0.6f, 0.35f), Mat("Trunk", new Color(0.45f, 0.3f, 0.18f)), false);
-            Prim(PrimitiveType.Sphere, "Lower", visual, new Vector3(0f, 1.7f, 0f), new Vector3(1.8f, 1.2f, 1.8f), green, false);
-            Prim(PrimitiveType.Sphere, "Middle", visual, new Vector3(0f, 2.5f, 0f), new Vector3(1.3f, 1.1f, 1.3f), green, false);
-            Prim(PrimitiveType.Sphere, "Top", visual, new Vector3(0f, 3.2f, 0f), new Vector3(0.7f, 0.9f, 0.7f), green, false);
+            var cone = MeshKit.Cone("Cone7", 7);
+            MeshObj(MeshKit.Prism("Trunk6", 6), "Trunk", visual, new Vector3(0f, 0.5f, 0f), new Vector3(0.35f, 0.5f, 0.35f), Mat("Trunk", new Color(0.45f, 0.3f, 0.18f)));
+            MeshObj(cone, "Lower", visual, new Vector3(0f, 0.8f, 0f), new Vector3(2.1f, 1.7f, 2.1f), green);
+            MeshObj(cone, "Middle", visual, new Vector3(0f, 1.8f, 0f), new Vector3(1.6f, 1.5f, 1.6f), green);
+            MeshObj(cone, "Top", visual, new Vector3(0f, 2.7f, 0f), new Vector3(1.1f, 1.3f, 1.1f), green);
             // Big pines: more logs per tree, slower to regrow.
             SetNode(node, ResourceType.Wood, 6, 0.4f, 12f, 1.8f, 1.4f);
         }
@@ -276,9 +296,125 @@ namespace TimberHaven.EditorTools
         {
             var visual = NodeRoot(parent, "Rock", pos, out var node, 0.6f);
             var stone = Mat("Rock", new Color(0.6f, 0.62f, 0.66f));
-            Prim(PrimitiveType.Sphere, "Boulder", visual, new Vector3(0f, 0.45f, 0f), new Vector3(1.5f, 1f, 1.3f), stone, false);
-            Prim(PrimitiveType.Sphere, "Chunk", visual, new Vector3(0.55f, 0.25f, -0.35f), new Vector3(0.6f, 0.5f, 0.55f), stone, false);
+            int k = Mathf.Abs(Mathf.RoundToInt(pos.x * 7f + pos.z * 3f)) % 3;
+            MeshObj(MeshKit.Blob("Rock" + k, 300 + k, 0.28f), "Boulder", visual, new Vector3(0f, 0.45f, 0f), new Vector3(1.6f, 1.1f, 1.4f), stone);
+            MeshObj(MeshKit.Blob("Rock" + (k + 1) % 3, 300 + (k + 1) % 3, 0.28f), "Chunk", visual, new Vector3(0.6f, 0.25f, -0.4f), new Vector3(0.65f, 0.55f, 0.6f), stone);
             SetNode(node, ResourceType.Stone, 3, 0.65f, 14f, 1.8f, 0.8f);
+        }
+
+        /// <summary>An object showing a MeshKit mesh, with no collider.</summary>
+        private static GameObject MeshObj(Mesh mesh, string name, Transform parent, Vector3 localPos, Vector3 scale, Material mat)
+        {
+            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+            if (parent) go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localScale = scale;
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            go.GetComponent<MeshRenderer>().sharedMaterial = mat;
+            return go;
+        }
+
+        /// <summary>
+        /// Trees, bushes, flowers and stones scattered on the meadow outside the fences, just for looks
+        /// (no colliders, nothing to gather). Same seed every time, so rebuilding gives the same layout.
+        /// </summary>
+        private static void BuildDecor()
+        {
+            var root = new GameObject("Decor").transform;
+            var rng = new System.Random(1234);
+            float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+
+            // Fenced rectangles (x min, z min, x max, z max) plus a margin, kept clear.
+            var keepOut = new[] { new Vector4(-13.5f, -13.5f, 13.5f, 13.5f), new Vector4(10.5f, -7.5f, 29.5f, 11.5f), new Vector4(-13.5f, 10.5f, 5.5f, 27.5f) };
+            bool Clear(float x, float z)
+            {
+                foreach (var k in keepOut)
+                    if (x > k.x && x < k.z && z > k.y && z < k.w) return false;
+                return true;
+            }
+
+            var greens = new[] { Mat("DecorGreen", new Color(0.36f, 0.6f, 0.28f)), Mat("DecorGreenDark", new Color(0.24f, 0.45f, 0.24f)), Mat("LeavesOrange", new Color(0.95f, 0.55f, 0.2f)) };
+            var trunk = Mat("Trunk", new Color(0.45f, 0.3f, 0.18f));
+            var bushMesh = MeshKit.Blob("Bush", 55, 0.15f);
+            var cone = MeshKit.Cone("Cone7", 7);
+            var flowers = new[] { Mat("FlowerWhite", new Color(0.97f, 0.95f, 0.9f)), Mat("FlowerPink", new Color(0.95f, 0.55f, 0.65f)), Mat("FlowerYellow", new Color(1f, 0.85f, 0.3f)) };
+            var pebble = Mat("Rock", new Color(0.6f, 0.62f, 0.66f));
+
+            int placed = 0, tries = 0;
+            while (placed < 140 && tries++ < 3000)
+            {
+                float x = R(-40f, 44f), z = R(-30f, 42f);
+                if (!Clear(x, z)) continue;
+                var pos = new Vector3(x, 0f, z);
+                float roll = (float)rng.NextDouble();
+                var item = new GameObject("Decor").transform;
+                item.SetParent(root, false);
+                item.position = pos;
+                item.rotation = Quaternion.Euler(0f, R(0f, 360f), 0f);
+                float size = R(0.8f, 1.3f);
+
+                if (roll < 0.3f)
+                {
+                    MeshObj(MeshKit.Prism("Trunk6", 6), "Trunk", item, new Vector3(0f, 0.5f * size, 0f), new Vector3(0.3f, 0.5f, 0.3f) * size, trunk);
+                    MeshObj(cone, "Cone", item, new Vector3(0f, 0.8f * size, 0f), new Vector3(1.9f, 2.6f, 1.9f) * size, greens[1]);
+                }
+                else if (roll < 0.5f)
+                {
+                    MeshObj(MeshKit.Prism("Trunk6", 6), "Trunk", item, new Vector3(0f, 0.7f * size, 0f), new Vector3(0.3f, 0.7f, 0.3f) * size, trunk);
+                    MeshObj(MeshKit.Blob("Crown" + placed % 3, 100 + placed % 3, 0.12f), "Crown", item, new Vector3(0f, 2f * size, 0f), new Vector3(1.8f, 1.6f, 1.8f) * size, greens[placed % 2 == 0 ? 0 : 2]);
+                }
+                else if (roll < 0.75f)
+                {
+                    MeshObj(bushMesh, "Bush", item, new Vector3(0f, 0.3f * size, 0f), new Vector3(1.2f, 0.8f, 1.1f) * size, greens[0]);
+                }
+                else if (roll < 0.9f)
+                {
+                    for (int f = 0; f < 5; f++)
+                        MeshObj(bushMesh, "Flower", item, new Vector3(R(-0.6f, 0.6f), 0.08f, R(-0.6f, 0.6f)), Vector3.one * 0.18f, flowers[f % flowers.Length]);
+                }
+                else
+                {
+                    MeshObj(MeshKit.Blob("Rock0", 300, 0.28f), "Stone", item, new Vector3(0f, 0.15f, 0f), new Vector3(0.7f, 0.4f, 0.6f) * size, pebble);
+                }
+                placed++;
+            }
+            foreach (Transform t in root) t.gameObject.isStatic = true;
+        }
+
+        private static void BuildFx()
+        {
+            var go = new GameObject("Fx");
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.loop = false;
+            main.playOnAwake = false;
+            main.duration = 1f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startSpeed = 0f;
+            main.gravityModifier = 1.4f;
+            main.maxParticles = 600;
+            var emission = ps.emission;
+            emission.rateOverTime = 0f;
+            var shape = ps.shape;
+            shape.enabled = false;
+            var sizeOverLife = ps.sizeOverLifetime;
+            sizeOverLife.enabled = true;
+            sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0f));
+
+            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Particles/Standard Unlit");
+            string path = Root + "/Materials/Particles.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = mat;
+            renderer.renderMode = ParticleSystemRenderMode.Mesh;
+            renderer.mesh = MeshKit.Blob("Particle", 1, 0f, 0);
+            go.AddComponent<FxManager>();
         }
 
         private static Transform NodeRoot(Transform parent, string name, Vector3 pos, out ResourceNode node, float colliderRadius)
@@ -588,7 +724,7 @@ namespace TimberHaven.EditorTools
 
         // ---------------------------------------------------------------- UI
 
-        private static GameObject BuildHud(out VirtualJoystick joystick, out TMP_Text coinText, out RectTransform coinPunch, out TMP_Text stackText)
+        private static GameObject BuildHud(out VirtualJoystick joystick, out TMP_Text coinText, out RectTransform coinPunch, out TMP_Text stackText, out RectTransform coinIcon, out Button settingsButton)
         {
             var es = new GameObject("EventSystem");
             es.AddComponent<EventSystem>();
@@ -627,7 +763,9 @@ namespace TimberHaven.EditorTools
             var coinPanel = UiRect("Coins", canvasRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -140f), new Vector2(330f, 100f));
             coinPanel.pivot = new Vector2(0f, 0.5f);
             var panelImg = coinPanel.gameObject.AddComponent<Image>();
-            panelImg.color = new Color(0f, 0f, 0f, 0.45f);
+            panelImg.sprite = RoundedSprite();
+            panelImg.type = Image.Type.Sliced;
+            panelImg.color = new Color(0.1f, 0.08f, 0.06f, 0.6f);
             panelImg.raycastTarget = false;
             var coin = UiRect("CoinIcon", coinPanel, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(55f, 0f), new Vector2(70f, 70f));
             var coinImg = coin.gameObject.AddComponent<Image>();
@@ -636,19 +774,94 @@ namespace TimberHaven.EditorTools
             coinImg.raycastTarget = false;
             coinText = Text("Amount", coinPanel, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(50f, 0f), new Vector2(-110f, 0f), 64f, TextAlignmentOptions.MidlineLeft);
             coinPunch = coinPanel;
+            coinIcon = coin;
 
             // Backpack count, top-centre.
             stackText = Text("StackCount", canvasRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -140f), new Vector2(500f, 90f), 56f, TextAlignmentOptions.Center);
 
-            // Dev reset, top-right (hidden in release builds).
-            var reset = UiRect("DevReset", canvasRt, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-130f, -140f), new Vector2(200f, 80f));
-            var resetImg = reset.gameObject.AddComponent<Image>();
-            resetImg.color = new Color(0.6f, 0.15f, 0.15f, 0.7f);
-            reset.gameObject.AddComponent<Button>();
-            reset.gameObject.AddComponent<DevResetButton>();
-            Text("Label", reset, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, 32f, TextAlignmentOptions.Center).text = "Reset save";
+            // Settings (pause) button, top-right.
+            settingsButton = MakeButton(canvasRt, "SettingsButton", "II", new Vector2(1f, 1f), new Vector2(-90f, -140f), new Vector2(110f, 110f), new Color(0.1f, 0.08f, 0.06f, 0.6f), 48f);
 
             return canvasGo;
+        }
+
+        private static Sprite RoundedSprite() => AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
+
+        private static Button MakeButton(Transform parent, string name, string text, Vector2 anchor, Vector2 pos, Vector2 size, Color color, float fontSize)
+        {
+            var rt = UiRect(name, parent, anchor, anchor, pos, size);
+            var img = rt.gameObject.AddComponent<Image>();
+            img.sprite = RoundedSprite();
+            img.type = Image.Type.Sliced;
+            img.color = color;
+            var b = rt.gameObject.AddComponent<Button>();
+            var colors = b.colors;
+            colors.pressedColor = new Color(0.8f, 0.8f, 0.8f);
+            b.colors = colors;
+            Text("Label", rt, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, fontSize, TextAlignmentOptions.Center).text = text;
+            return b;
+        }
+
+        /// <summary>Title screen and settings panel, on their own canvas above the HUD.</summary>
+        private static void BuildMenus(Button hudSettingsButton)
+        {
+            var canvasGo = new GameObject("Menus", typeof(RectTransform));
+            var canvas = canvasGo.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 10;
+            var scaler = canvasGo.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1080f, 1920f);
+            scaler.matchWidthOrHeight = 0.5f;
+            canvasGo.AddComponent<GraphicRaycaster>();
+            var root = (RectTransform)canvasGo.transform;
+
+            var green = new Color(0.36f, 0.68f, 0.3f);
+            var brown = new Color(0.55f, 0.36f, 0.2f);
+
+            // Title.
+            var title = UiRect("TitlePanel", root, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var dim = title.gameObject.AddComponent<Image>();
+            dim.color = new Color(0.08f, 0.06f, 0.04f, 0.55f);
+            var name = Text("Title", title, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 420f), new Vector2(1000f, 200f), 130f, TextAlignmentOptions.Center);
+            name.text = "TIMBER HAVEN";
+            name.color = new Color(1f, 0.85f, 0.45f);
+            name.outlineWidth = 0.25f;
+            name.outlineColor = new Color32(60, 35, 15, 255);
+            var tag = Text("Tagline", title, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 290f), new Vector2(1000f, 80f), 48f, TextAlignmentOptions.Center);
+            tag.text = "Chop. Carry. Sell. Grow.";
+            tag.fontStyle = FontStyles.Italic;
+            var play = MakeButton(title, "PlayButton", "PLAY", new Vector2(0.5f, 0.5f), new Vector2(0f, -60f), new Vector2(520f, 170f), green, 80f);
+            var titleSettings = MakeButton(title, "SettingsButton", "Settings", new Vector2(0.5f, 0.5f), new Vector2(0f, -260f), new Vector2(420f, 120f), brown, 52f);
+
+            // Settings.
+            var settings = UiRect("SettingsPanel", root, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var sdim = settings.gameObject.AddComponent<Image>();
+            sdim.color = new Color(0.08f, 0.06f, 0.04f, 0.55f);
+            var box = UiRect("Box", settings, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(800f, 760f));
+            var boxImg = box.gameObject.AddComponent<Image>();
+            boxImg.sprite = RoundedSprite();
+            boxImg.type = Image.Type.Sliced;
+            boxImg.color = new Color(0.96f, 0.9f, 0.78f);
+            var head = Text("Heading", box, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -90f), new Vector2(700f, 100f), 72f, TextAlignmentOptions.Center);
+            head.text = "Settings";
+            head.color = new Color(0.35f, 0.22f, 0.12f);
+            var sound = MakeButton(box, "SoundButton", "Sound: ON", new Vector2(0.5f, 0.5f), new Vector2(0f, 110f), new Vector2(620f, 130f), brown, 54f);
+            var reset = MakeButton(box, "ResetButton", "Reset progress", new Vector2(0.5f, 0.5f), new Vector2(0f, -60f), new Vector2(620f, 130f), new Color(0.7f, 0.22f, 0.18f), 44f);
+            var close = MakeButton(box, "CloseButton", "Close", new Vector2(0.5f, 0.5f), new Vector2(0f, -250f), new Vector2(420f, 120f), green, 54f);
+
+            var menu = canvasGo.AddComponent<MenuController>();
+            SetField(menu, "titlePanel", title.gameObject);
+            SetField(menu, "settingsPanel", settings.gameObject);
+            SetField(menu, "playButton", play);
+            SetField(menu, "titleSettingsButton", titleSettings);
+            SetField(menu, "hudSettingsButton", hudSettingsButton);
+            SetField(menu, "soundButton", sound);
+            SetField(menu, "soundLabel", sound.GetComponentInChildren<TMP_Text>());
+            SetField(menu, "resetButton", reset);
+            SetField(menu, "resetLabel", reset.GetComponentInChildren<TMP_Text>());
+            SetField(menu, "closeButton", close);
+            settings.gameObject.SetActive(false);
         }
 
         private static RectTransform UiRect(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 pos, Vector2 size)
