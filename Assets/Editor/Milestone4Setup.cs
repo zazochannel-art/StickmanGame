@@ -82,6 +82,8 @@ namespace EchoRun.EditorTools
             CheckpointSystem checkpoints = AddJumpSectionAndCheckpoints(level);
             RectTransform levelSafeArea = AddLevelUi(level, checkpoints, catalog);
             extendLevel?.Invoke(level, levelSafeArea);
+            // Milestone 6 content (moving platforms, sound, effects) goes into every build of the level.
+            Milestone6Content.AddToLevel(level, checkpoints, levelSafeArea);
             Milestone3Setup.SaveTutorialScene(level);
 
             BuildMainMenuScene(catalog, extendMenu);
@@ -191,7 +193,7 @@ namespace EchoRun.EditorTools
             return system;
         }
 
-        private static Checkpoint CreateCheckpoint(Transform parent, int index, Vector3 position, Vector2 triggerSize, Material idle, Material active)
+        internal static Checkpoint CreateCheckpoint(Transform parent, int index, Vector3 position, Vector2 triggerSize, Material idle, Material active)
         {
             var root = new GameObject($"Checkpoint_{index}");
             root.transform.SetParent(parent, false);
@@ -507,7 +509,7 @@ namespace EchoRun.EditorTools
                 ("quitButton", quit),
                 ("levelSelectBackButton", selectBack));
 
-            extend?.Invoke(new MenuParts
+            var parts = new MenuParts
             {
                 Canvas = canvas,
                 SafeArea = safe,
@@ -515,7 +517,9 @@ namespace EchoRun.EditorTools
                 PlayButton = play,
                 Menu = menu,
                 Catalog = catalog,
-            });
+            };
+            extend?.Invoke(parts);
+            Milestone6Content.AddToMenu(parts);
             // Settings must draw above everything else in the menu.
             settings.transform.SetAsLastSibling();
 

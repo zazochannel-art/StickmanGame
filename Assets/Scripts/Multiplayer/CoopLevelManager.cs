@@ -46,6 +46,7 @@ namespace EchoRun.Multiplayer
         public override void OnNetworkSpawn()
         {
             Instance = this;
+            PlatformClock.Source = NetworkPlatformClock.Instance;
             if (IsServer)
             {
                 _slots = new CoopSlots(Mathf.Max(1, spawnPoints.Length));
@@ -68,6 +69,7 @@ namespace EchoRun.Multiplayer
         public override void OnNetworkDespawn()
         {
             if (Instance == this) Instance = null;
+            if (PlatformClock.Source == NetworkPlatformClock.Instance) PlatformClock.Source = null;
             if (IsServer && NetworkManager != null)
             {
                 NetworkManager.OnClientConnectedCallback -= OnClientConnected;

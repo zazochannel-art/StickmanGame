@@ -1,4 +1,5 @@
 using System;
+using EchoRun.Gameplay;
 using UnityEngine;
 
 namespace EchoRun.Player
@@ -40,6 +41,13 @@ namespace EchoRun.Player
         private IPlayerInput _input;
         private PlayerMovementModel _model;
         private bool _missingSettingsLogged;
+
+        // Moving platform the player stands on (carried by its per-frame movement).
+        private MovingPlatform _platform;
+        private MovingPlatform _hitPlatform;
+        // Cache of the last ground collider -> platform lookup (ground rarely changes).
+        private Collider _lastGroundCollider;
+        private MovingPlatform _lastGroundPlatform;
 
         private void Awake()
         {
@@ -86,8 +94,15 @@ namespace EchoRun.Player
 
             RotateTowards(step.FaceDirection, dt);
 
-            CollisionFlags flags = _controller.Move(step.Displacement);
+            // Standing on a moving platform: move with it. The platform already moved this frame
+            // (it runs earlier); physics is synced so the controller collides with its new position.
+            Vector3 carry = _platform != null && _model.IsGrounded ? _platform.DeltaThisFrame : Vector3.zero;
+            MovingPlatform.SyncPhysicsOnce();
+            _hitPlatform = null;
+
+            CollisionFlags flags = _controller.Move(step.Displacement + carry);
             bool landed = _model.ApplyCollisions(_controller.isGrounded, (flags & CollisionFlags.Above) != 0, out float impactSpeed);
+            _platform = _model.IsGrounded ? _hitPlatform : null;
 
             if (step.Dashed) Dashed?.Invoke();
             if (step.Jumped) Jumped?.Invoke(step.WasAirJump);
@@ -107,8 +122,22 @@ namespace EchoRun.Player
             _controller.enabled = wasEnabled;
 
             _model?.ResetMotion();
+            _platform = null;
             _input?.ConsumeJump();
             _input?.ConsumeDash();
+        }
+
+        // Called by the CharacterController during Move for every surface it touches.
+        private void OnControllerColliderHit(ControllerColliderHit hit)
+        {
+            if (hit.normal.y < 0.6f) return; // walls and steep slopes are not "standing on"
+            Collider c = hit.collider;
+            if (c != _lastGroundCollider)
+            {
+                _lastGroundCollider = c;
+                _lastGroundPlatform = c != null ? c.GetComponentInParent<MovingPlatform>() : null;
+            }
+            if (_lastGroundPlatform != null) _hitPlatform = _lastGroundPlatform;
         }
 
         /// <summary>Allows the camera to be assigned at runtime (e.g. spawned network players).</summary>
