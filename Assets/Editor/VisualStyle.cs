@@ -1,11 +1,16 @@
+using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.Reflection;
 using EchoRun.Gameplay;
+using EchoRun.Levels;
 using EchoRun.Player;
 using EchoRun.Visuals;
 using Unity.Cinemachine;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Object = UnityEngine.Object;
 
 namespace EchoRun.EditorTools
 {
@@ -35,6 +40,7 @@ namespace EchoRun.EditorTools
         private const string StyleMaterialPath = ArtFolder + "/M_Style.mat";
         private const string WaterMaterialPath = ArtFolder + "/M_Water.mat";
         private const string SkyMaterialPath = ArtFolder + "/M_Sky.mat";
+        private const string VolumeProfilePath = ArtFolder + "/PP_Style.asset";
         private const float CameraFarClip = 320f;
 
         private struct Assets
@@ -102,12 +108,17 @@ namespace EchoRun.EditorTools
 
             RestyleWalls(t.Level, scenery, assets.Style, rng);
             RestyleMovingPlatforms(t.Level, assets.Style);
+            RestyleBridges(t.Level, assets.Style, rng);
+            RestyleDoors(t.Level, scenery, assets.Style, rng);
             AddBridgePosts(t.Level, scenery, assets.Style);
+            AddFlags(t.Level, scenery, assets.Style);
             RecolourSharedMaterials();
 
             // ---- surroundings
             Area level = LevelArea(everything);
             AddDecorIslands(scenery, level, everything, assets.Style, rng, count: 14, spread: 55f);
+            AddFloatingIslands(scenery, level, everything, assets.Style, rng, count: 5, spread: 45f, clearance: 20f);
+            AddPostProcessing();
             Vector3 middle = new Vector3((level.MinX + level.MaxX) * 0.5f, 0f, (level.MinZ + level.MaxZ) * 0.5f);
             float levelRadius = 0.5f * Mathf.Sqrt((level.MaxX - level.MinX) * (level.MaxX - level.MinX) + (level.MaxZ - level.MinZ) * (level.MaxZ - level.MinZ));
             AddMountains(scenery, middle, levelRadius + 95f, assets.Style, rng);
@@ -135,6 +146,8 @@ namespace EchoRun.EditorTools
             CreateMeshObject(scenery, "MenuIsland", Vector3.zero, DecorIsland(12f, 10f, 0f, rng, trees: 3), assets.Style, true, ShadowCastingMode.On);
             var keepClear = new List<Bounds> { centre };
             AddDecorIslands(scenery, Area.Of(centre), keepClear, assets.Style, rng, count: 9, spread: 40f, clearance: 6f);
+            AddFloatingIslands(scenery, Area.Of(centre), keepClear, assets.Style, rng, count: 4, spread: 35f, clearance: 8f);
+            AddPostProcessing();
             AddMountains(scenery, Vector3.zero, 115f, assets.Style, rng);
             AddWater(scenery, Vector3.zero, assets.Water);
 
@@ -575,6 +588,8 @@ namespace EchoRun.EditorTools
             int bushes = 1 + rng.Next(3);
             for (int i = 0; i < bushes; i++) Put(StyleGeometry.Bush(rng.Next()), 1.4f);
             if (rng.NextDouble() < 0.35) Put(StyleGeometry.Mushroom(), 1.2f);
+            if (rng.NextDouble() < 0.5) Put(StyleGeometry.Log(StyleGeometry.Range(rng, 1.4f, 2.4f), StyleGeometry.Range(rng, 0.22f, 0.32f)), 2f);
+            if (rng.NextDouble() < 0.3) Put(StyleGeometry.Flag(StyleGeometry.Range(rng, 2.2f, 3f)), 1.5f);
             Swatch[] heads = { Swatch.FlowerYellow, Swatch.FlowerPurple, Swatch.FlowerWhite };
             int flowers = 3 + rng.Next(5);
             for (int i = 0; i < flowers; i++)
@@ -684,6 +699,227 @@ namespace EchoRun.EditorTools
                     mesh.Append(StyleGeometry.Post(1.1f, 0.16f), p, 0f, Vector3.one);
             }
             if (mesh.VertexCount > 0) CreateMeshObject(parent, "BridgePosts", Vector3.zero, mesh, material, true, ShadowCastingMode.On);
+        }
+
+        /// <summary>Small islands floating high in the air (out of reach), with a rocky underside.</summary>
+        private static void AddFloatingIslands(Transform parent, Area level, List<Bounds> keepClear, Material material,
+            System.Random rng, int count, float spread, float clearance)
+        {
+            var avoid = new List<Area>();
+            foreach (Bounds b in keepClear) avoid.Add(Area.Of(b));
+            var placed = new List<Area>();
+            for (int attempt = 0; attempt < count * 40 && placed.Count < count; attempt++)
+            {
+                float w = StyleGeometry.Range(rng, 3f, 6f), d = StyleGeometry.Range(rng, 3f, 6f);
+                float x = StyleGeometry.Range(rng, level.MinX - spread, level.MaxX + spread);
+                float z = StyleGeometry.Range(rng, level.MinZ - spread, level.MaxZ + spread);
+                var area = new Area { MinX = x - w * 0.5f, MaxX = x + w * 0.5f, MinZ = z - d * 0.5f, MaxZ = z + d * 0.5f };
+                bool ok = true;
+                foreach (Area a in avoid) if (a.Distance(area) < clearance) { ok = false; break; }
+                foreach (Area a in placed) if (ok && a.Distance(area) < 6f) ok = false;
+                if (!ok) continue;
+                placed.Add(area);
+
+                float top = StyleGeometry.Range(rng, 8f, 15f);
+                MeshData mesh = StyleGeometry.Island(new IslandSpec
+                {
+                    Width = w, Depth = d, TopY = top, BottomY = top - 1.4f, InWater = false, WaterY = WaterY, Seed = rng.Next(),
+                });
+                mesh.Append(StyleGeometry.HangingRock(Mathf.Min(w, d) * 0.5f, StyleGeometry.Range(rng, 2.5f, 4.5f), rng.Next()),
+                    new Vector3(0f, top - 1.3f, 0f), StyleGeometry.Range(rng, 0f, 360f), Vector3.one);
+                MeshData prop = rng.Next(3) switch
+                {
+                    0 => StyleGeometry.Mushroom(),
+                    1 => StyleGeometry.Tree(rng.Next()),
+                    _ => StyleGeometry.Bush(rng.Next()),
+                };
+                mesh.Append(prop, new Vector3(StyleGeometry.Range(rng, -0.5f, 0.5f), top, StyleGeometry.Range(rng, -0.5f, 0.5f)), StyleGeometry.Range(rng, 0f, 360f), Vector3.one);
+                CreateMeshObject(parent, $"FloatingIsland{placed.Count}", new Vector3(x, 0f, z), mesh, material, true, ShadowCastingMode.Off);
+            }
+        }
+
+        /// <summary>Bridge decks become plank bridges with rope railings. The visual is a child of the deck, so it extends with it.</summary>
+        private static void RestyleBridges(Transform level, Material material, System.Random rng)
+        {
+            foreach (ActivatableBridge bridge in level.GetComponentsInChildren<ActivatableBridge>(true))
+            {
+                Transform preview = bridge.transform.Find("InactivePreview");
+                Transform deck = bridge.transform.Find("Deck");
+                Transform slab = deck != null ? deck.Find("Slab") : null;
+                if (preview == null || deck == null || slab == null) continue;
+                float length = preview.localScale.z;
+                if (length <= 0.01f) continue;
+                MeshData mesh = StyleGeometry.RopeBridge(length, preview.localScale.x, rng.Next());
+                // The deck's Z scale is the bridge length (0 while retracted): build at length 1 and let the deck stretch it.
+                mesh.ScaleZ(1f / length);
+                CreateMeshObject(deck, "RopeBridgeVisual", Vector3.zero, mesh, material, false, ShadowCastingMode.On);
+                Transform visual = deck.Find("RopeBridgeVisual");
+                visual.localPosition = Vector3.zero;
+                visual.localRotation = Quaternion.identity;
+                visual.localScale = Vector3.one;
+                var slabRenderer = slab.GetComponent<MeshRenderer>();
+                if (slabRenderer != null) slabRenderer.enabled = false;
+            }
+        }
+
+        /// <summary>Doors become plank gates (a child of the sliding leaf) between two upright logs under a log lintel.</summary>
+        private static void RestyleDoors(Transform level, Transform parent, Material material, System.Random rng)
+        {
+            var frame = new MeshData();
+            foreach (ActivatableDoor door in level.GetComponentsInChildren<ActivatableDoor>(true))
+            {
+                Transform leaf = door.transform.Find("Leaf");
+                if (leaf != null && leaf.GetComponent<MeshRenderer>() != null)
+                {
+                    Vector3 s = leaf.lossyScale;
+                    if (s.x > 0f && s.y > 0f && s.z > 0f)
+                    {
+                        CreateMeshObject(leaf, "PlankDoorVisual", Vector3.zero, StyleGeometry.PlankDoor(s.x, s.y, s.z, rng.Next()), material, false, ShadowCastingMode.On);
+                        Transform visual = leaf.Find("PlankDoorVisual");
+                        visual.localPosition = Vector3.zero;
+                        visual.localRotation = Quaternion.identity;
+                        visual.localScale = new Vector3(1f / s.x, 1f / s.y, 1f / s.z);
+                        leaf.GetComponent<MeshRenderer>().enabled = false;
+                    }
+                }
+                foreach (string name in new[] { "PillarLeft", "PillarRight", "Lintel" })
+                {
+                    Transform piece = door.transform.Find(name);
+                    var r = piece != null ? piece.GetComponent<MeshRenderer>() : null;
+                    if (r == null) continue;
+                    Bounds b = r.bounds;
+                    float radius = Mathf.Min(b.size.x, b.size.y) * 0.5f + 0.05f;
+                    if (b.size.y >= b.size.x)
+                        StyleGeometry.Cylinder(frame, new Vector3(b.center.x, b.min.y, b.center.z), new Vector3(b.center.x, b.max.y, b.center.z),
+                            radius, radius * 0.95f, 9, Swatch.WoodLight, Swatch.Rope, true, false);
+                    else
+                        StyleGeometry.Cylinder(frame, new Vector3(b.min.x - 0.2f, b.center.y, b.center.z), new Vector3(b.max.x + 0.2f, b.center.y, b.center.z),
+                            b.size.y * 0.5f + 0.05f, b.size.y * 0.5f + 0.05f, 9, Swatch.WoodLight, Swatch.Rope, true, true);
+                    r.enabled = false;
+                }
+            }
+            if (frame.VertexCount > 0) CreateMeshObject(parent, "DoorFrames", Vector3.zero, frame, material, true, ShadowCastingMode.On);
+        }
+
+        /// <summary>Yellow flags beside every checkpoint and the goal (the reference art marks paths with them).</summary>
+        private static void AddFlags(Transform level, Transform parent, Material material)
+        {
+            var mesh = new MeshData();
+            foreach (Checkpoint checkpoint in level.GetComponentsInChildren<Checkpoint>(true))
+            {
+                Renderer[] renderers = checkpoint.GetComponentsInChildren<Renderer>(true);
+                if (renderers.Length == 0) continue;
+                Bounds b = renderers[0].bounds;
+                foreach (Renderer r in renderers) b.Encapsulate(r.bounds);
+                mesh.Append(StyleGeometry.Flag(2.6f), new Vector3(b.max.x - 0.35f, checkpoint.transform.position.y, b.center.z), 0f, Vector3.one);
+            }
+            foreach (LevelGoal goal in level.GetComponentsInChildren<LevelGoal>(true))
+                mesh.Append(StyleGeometry.Flag(3.2f), goal.transform.position + new Vector3(1.7f, 0f, 0f), 0f, Vector3.one);
+            if (mesh.VertexCount > 0) CreateMeshObject(parent, "Flags", Vector3.zero, mesh, material, true, ShadowCastingMode.On);
+        }
+
+        // ------------------------------------------------------------------ post-processing
+
+        /// <summary>
+        /// Soft colour grading like the reference: neutral tonemapping, a little more saturation and contrast,
+        /// a faint bloom and vignette. Uses URP's Volume types by name, so this file compiles without URP and
+        /// simply skips the step (with a warning) if URP is missing.
+        /// </summary>
+        private static void AddPostProcessing()
+        {
+            Type profileType = FindType("UnityEngine.Rendering.VolumeProfile");
+            Type volumeType = FindType("UnityEngine.Rendering.Volume");
+            if (profileType == null || volumeType == null)
+            {
+                Debug.LogWarning("[Echo Run] URP Volume types not found; post-processing skipped.");
+                return;
+            }
+
+            var profile = AssetDatabase.LoadAssetAtPath(VolumeProfilePath, profileType) as ScriptableObject;
+            if (profile == null)
+            {
+                profile = ScriptableObject.CreateInstance(profileType);
+                AssetDatabase.CreateAsset(profile, VolumeProfilePath);
+            }
+            const string urp = "UnityEngine.Rendering.Universal.";
+            SetOverride(profile, profileType, urp + "Tonemapping", ("mode", "Neutral"));
+            SetOverride(profile, profileType, urp + "ColorAdjustments", ("postExposure", 0.15f), ("contrast", 8f), ("saturation", 14f));
+            SetOverride(profile, profileType, urp + "Bloom", ("threshold", 1.05f), ("intensity", 0.3f), ("scatter", 0.6f));
+            SetOverride(profile, profileType, urp + "Vignette", ("intensity", 0.16f), ("smoothness", 0.45f));
+            EditorUtility.SetDirty(profile);
+            AssetDatabase.SaveAssets();
+
+            var go = new GameObject("PostProcessing");
+            Component volume = go.AddComponent(volumeType);
+            SetMember(volume, "isGlobal", true);
+            SetMember(volume, "sharedProfile", profile);
+
+            Camera cam = Camera.main;
+            Type cameraDataType = FindType(urp + "UniversalAdditionalCameraData");
+            if (cam != null && cameraDataType != null)
+            {
+                Component data = cam.GetComponent(cameraDataType);
+                if (data == null) data = cam.gameObject.AddComponent(cameraDataType);
+                SetMember(data, "renderPostProcessing", true);
+            }
+        }
+
+        private static void SetOverride(ScriptableObject profile, Type profileType, string componentTypeName, params (string name, object value)[] values)
+        {
+            Type type = FindType(componentTypeName);
+            if (type == null)
+            {
+                Debug.LogWarning($"[Echo Run] {componentTypeName} not found; skipped.");
+                return;
+            }
+            object component = null;
+            if (profileType.GetField("components")?.GetValue(profile) is IList list)
+            {
+                foreach (object c in list) if (c != null && c.GetType() == type) component = c;
+            }
+            if (component == null)
+            {
+                MethodInfo add = profileType.GetMethod("Add", new[] { typeof(Type), typeof(bool) });
+                if (add == null) return;
+                component = add.Invoke(profile, new object[] { type, false });
+                if (component is Object sub) AssetDatabase.AddObjectToAsset(sub, profile);
+            }
+            SetMember(component, "active", true);
+            foreach ((string name, object value) in values)
+            {
+                object parameter = type.GetField(name, BindingFlags.Public | BindingFlags.Instance)?.GetValue(component);
+                PropertyInfo valueProperty = parameter?.GetType().GetProperty("value", BindingFlags.Public | BindingFlags.Instance);
+                if (valueProperty == null)
+                {
+                    Debug.LogWarning($"[Echo Run] {componentTypeName}.{name} not found; skipped.");
+                    continue;
+                }
+                SetMember(parameter, "overrideState", true);
+                object v = valueProperty.PropertyType.IsEnum ? Enum.Parse(valueProperty.PropertyType, (string)value) : value;
+                valueProperty.SetValue(parameter, v);
+            }
+        }
+
+        private static void SetMember(object target, string name, object value)
+        {
+            if (target == null) return;
+            Type type = target.GetType();
+            const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance;
+            PropertyInfo property = type.GetProperty(name, flags);
+            if (property != null && property.CanWrite) { property.SetValue(target, value); return; }
+            FieldInfo field = type.GetField(name, flags);
+            if (field != null) field.SetValue(target, value);
+            else Debug.LogWarning($"[Echo Run] {type.Name}.{name} not found; skipped.");
+        }
+
+        private static Type FindType(string fullName)
+        {
+            foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                Type type = assembly.GetType(fullName, false);
+                if (type != null) return type;
+            }
+            return null;
         }
 
         // ------------------------------------------------------------------ helpers

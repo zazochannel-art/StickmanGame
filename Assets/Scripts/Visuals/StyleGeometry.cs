@@ -89,6 +89,18 @@ namespace EchoRun.Visuals
             for (int i = 0; i < other.Triangles.Count; i++) Triangles.Add(other.Triangles[i] + start);
         }
 
+        /// <summary>Stretches the mesh along Z (factor > 0), fixing the normals to match.</summary>
+        public void ScaleZ(float factor)
+        {
+            for (int i = 0; i < Vertices.Count; i++)
+            {
+                Vector3 p = Vertices[i];
+                Vertices[i] = new Vector3(p.x, p.y, p.z * factor);
+                Vector3 n = Normals[i];
+                Normals[i] = new Vector3(n.x, n.y, n.z / factor).normalized;
+            }
+        }
+
         /// <summary>Same rotation as Quaternion.Euler(0, yaw, 0) * p.</summary>
         public static Vector3 RotateY(Vector3 p, float cos, float sin) =>
             new Vector3(p.x * cos + p.z * sin, p.y, -p.x * sin + p.z * cos);
@@ -128,6 +140,10 @@ namespace EchoRun.Visuals
         /// <summary>Nothing of an island (grass, rocks) pokes outside its collider within this depth below the top.</summary>
         public const float CleanTopDepth = 1f;
         public const int CornerSegments = 4;
+        /// <summary>Thickness of the grass cap, and how far the earth below it is tucked in.</summary>
+        public const float GrassDepth = 0.72f;
+        public const float EarthTopInset = 0.2f;
+        private const float StrataStep = 0.09f, StrataRecess = 0.03f;
 
         // ------------------------------------------------------------------ outlines
 
@@ -182,43 +198,61 @@ namespace EchoRun.Visuals
             };
 
             float top = spec.TopY;
-            // ---- grass cap: flat top, rounded bevel, short grass wall, lip curling under.
-            int[] ringTop = Ring(mesh, RoundedRect(center, hw, hd, 0.18f, radii), top, 0f, Vector3.up, 0f, Swatch.GrassTop);
-            int[] ringBevel = Ring(mesh, RoundedRect(center, hw, hd, 0.05f, radii), top - 0.05f, 0f, Vector3.up, 0.7f, Swatch.GrassTop);
-            int[] ringSideTop = Ring(mesh, RoundedRect(center, hw, hd, 0f, radii), top - 0.16f, 0f, Vector3.zero, 1f, Swatch.GrassSide);
-            int[] ringSideBottom = Ring(mesh, RoundedRect(center, hw, hd, 0f, radii), top - 0.38f, 0f, Vector3.zero, 1f, Swatch.GrassSide);
-            int[] ringLip = Ring(mesh, RoundedRect(center, hw, hd, 0.14f, radii), top - 0.5f, 0f, -0.8f * Vector3.up, 1f, Swatch.GrassDark);
-
+            // ---- grass cap: flat top rolling over a rounded edge (quarter circle), a soft bulge, then a dark
+            //      underside curling in, like the thick cartoon turf in the reference art.
+            const float roll = 0.38f, flatInset = roll + 0.04f;
+            int[] ringTop = Ring(mesh, RoundedRect(center, hw, hd, flatInset, radii), top, 0f, Vector3.up, 0f, Swatch.GrassTop);
             int middle = mesh.Add(new Vector3(center.x, top, center.z), Vector3.up, Swatch.GrassTop);
             for (int i = 0; i < ringTop.Length; i++) mesh.Triangle(middle, ringTop[i], ringTop[(i + 1) % ringTop.Length]);
-            Strip(mesh, ringTop, ringBevel);
-            Strip(mesh, ringBevel, ringSideTop);
-            Strip(mesh, ringSideTop, ringSideBottom);
-            // The lip uses its own copy of the lower grass ring so the dark underside does not blend into the side.
-            int[] ringSideBottomDark = Ring(mesh, RoundedRect(center, hw, hd, 0f, radii), top - 0.38f, 0f, -0.3f * Vector3.up, 1f, Swatch.GrassDark);
-            Strip(mesh, ringSideBottomDark, ringLip);
+            int[] previous = ringTop;
+            const int rollSteps = 4;
+            for (int k = 1; k <= rollSteps; k++)
+            {
+                float a = 90f * k / rollSteps * Mathf.Deg2Rad;
+                float inset = flatInset - roll * Mathf.Sin(a);
+                float y = top - roll * (1f - Mathf.Cos(a));
+                int[] ring = Ring(mesh, RoundedRect(center, hw, hd, inset, radii), y, 0f, Vector3.up * Mathf.Cos(a), Mathf.Sin(a),
+                    k < rollSteps ? Swatch.GrassTop : Swatch.GrassSide);
+                Strip(mesh, previous, ring);
+                previous = ring;
+            }
+            int[] bulge = Ring(mesh, RoundedRect(center, hw, hd, 0.02f, radii), top - roll - 0.14f, 0f, -0.15f * Vector3.up, 1f, Swatch.GrassSide);
+            Strip(mesh, previous, bulge);
+            int[] bulgeDark = Ring(mesh, RoundedRect(center, hw, hd, 0.02f, radii), top - roll - 0.14f, 0f, -0.4f * Vector3.up, 1f, Swatch.GrassDark);
+            int[] lip = Ring(mesh, RoundedRect(center, hw, hd, EarthTopInset, radii), top - GrassDepth, 0f, -1.2f * Vector3.up, 1f, Swatch.GrassDark);
+            Strip(mesh, bulgeDark, lip);
 
-            // ---- earth cliff in horizontal colour bands.
-            float earthTop = top - 0.5f;
+            // ---- earth cliff in strata: each band sticks out a little over the one below, with a small ledge between.
+            float earthTop = top - GrassDepth;
             float earthBottom = Mathf.Min(spec.BottomY, earthTop - 0.2f);
             int pointCount = ringTop.Length;
             var wobble = new float[pointCount];
             Swatch[] earth = { Swatch.Earth1, Swatch.Earth2, Swatch.Earth3 };
             int band = rng.Next(3);
             float y0 = earthTop;
-            float[] inset0 = EarthInsets(spec, y0, earthTop, earthBottom, wobble);
+            float[] topInsets = EarthInsets(spec, y0, earthTop, earthBottom, wobble);
             while (y0 > earthBottom + 0.01f)
             {
                 float y1 = Mathf.Max(earthBottom, y0 - Range(rng, 0.55f, 1.05f));
                 if (y1 - earthBottom < 0.3f) y1 = earthBottom;
                 for (int i = 0; i < pointCount; i++) wobble[i] = Range(rng, 0f, 0.1f);
-                float[] inset1 = EarthInsets(spec, y1, earthTop, earthBottom, wobble);
+                float[] bottomInsets = EarthInsets(spec, y1, earthTop, earthBottom, wobble);
+                for (int i = 0; i < pointCount; i++) bottomInsets[i] += StrataRecess;
                 Swatch colour = earth[band++ % earth.Length];
-                int[] upper = Ring(mesh, Offset(RoundedRect(center, hw, hd, 0f, radii), inset0), y0, 0f, Vector3.zero, 1f, colour);
-                int[] lower = Ring(mesh, Offset(RoundedRect(center, hw, hd, 0f, radii), inset1), y1, 0f, Vector3.zero, 1f, colour);
+                int[] upper = Ring(mesh, Offset(RoundedRect(center, hw, hd, 0f, radii), topInsets), y0, 0f, Vector3.zero, 1f, colour);
+                int[] lower = Ring(mesh, Offset(RoundedRect(center, hw, hd, 0f, radii), bottomInsets), y1, 0f, Vector3.zero, 1f, colour);
                 Strip(mesh, upper, lower);
+                if (y1 > earthBottom + 0.01f)
+                {
+                    float[] nextTop = EarthInsets(spec, y1, earthTop, earthBottom, wobble);
+                    for (int i = 0; i < pointCount; i++) nextTop[i] -= StrataStep;
+                    Swatch next = earth[band % earth.Length];
+                    int[] ledgeIn = Ring(mesh, Offset(RoundedRect(center, hw, hd, 0f, radii), bottomInsets), y1, 0f, Vector3.up, 0f, next);
+                    int[] ledgeOut = Ring(mesh, Offset(RoundedRect(center, hw, hd, 0f, radii), nextTop), y1, 0f, Vector3.up, 0f, next);
+                    Strip(mesh, ledgeIn, ledgeOut);
+                    topInsets = nextTop;
+                }
                 y0 = y1;
-                inset0 = inset1;
             }
 
             if (!spec.InWater) return mesh;
@@ -277,7 +311,7 @@ namespace EchoRun.Visuals
             float t = earthTop - earthBottom > 0.01f ? Mathf.Clamp01((earthTop - y) / (earthTop - earthBottom)) : 0f;
             float flare = spec.InWater ? t * t : 0f;
             var insets = new float[wobble.Length];
-            for (int i = 0; i < insets.Length; i++) insets[i] = Mathf.Lerp(0.14f, -0.15f, flare) + wobble[i] * (1f - flare);
+            for (int i = 0; i < insets.Length; i++) insets[i] = Mathf.Lerp(EarthTopInset, -0.15f, flare) + wobble[i] * (1f - flare);
             return insets;
         }
 
@@ -331,22 +365,41 @@ namespace EchoRun.Visuals
 
         // ------------------------------------------------------------------ props
 
-        /// <summary>Faceted boulder, about radius 1 (at most <see cref="RockMaxRadius"/>), flat shaded.</summary>
+        /// <summary>
+        /// Soft rounded boulder, about radius 1 (at most <see cref="RockMaxRadius"/>): a lumpy sphere, smooth shaded,
+        /// slightly flattened, like the pale stones around the islands in the reference art.
+        /// </summary>
         public static MeshData Rock(int seed)
         {
             var rng = new System.Random(seed);
-            Icosphere(1, out List<Vector3> unit, out List<int> tris);
-            var bumped = new List<Vector3>(unit.Count);
-            for (int i = 0; i < unit.Count; i++) bumped.Add(unit[i] * Range(rng, 0.8f, RockMaxRadius));
+            Icosphere(2, out List<Vector3> unit, out List<int> tris);
+            // Low-frequency lumps: a few random directions push the surface out or in.
+            var lumps = new Vector3[5];
+            var strength = new float[lumps.Length];
+            for (int i = 0; i < lumps.Length; i++)
+            {
+                lumps[i] = new Vector3(Range(rng, -1f, 1f), Range(rng, -0.3f, 1f), Range(rng, -1f, 1f)).normalized;
+                strength[i] = Range(rng, -0.12f, 0.14f);
+            }
             var mesh = new MeshData();
+            int start = mesh.VertexCount;
+            for (int i = 0; i < unit.Count; i++)
+            {
+                Vector3 u = unit[i];
+                float r = 0.95f;
+                for (int k = 0; k < lumps.Length; k++)
+                {
+                    float d = Vector3.Dot(u, lumps[k]);
+                    if (d > 0f) r += strength[k] * d * d;
+                }
+                r = Mathf.Clamp(r, 0.7f, RockMaxRadius);
+                var p = new Vector3(u.x * r, u.y * r * 0.85f, u.z * r);
+                mesh.Add(p, new Vector3(u.x, u.y / 0.85f, u.z), u.y < -0.35f ? Swatch.RockDark : Swatch.RockLight);
+            }
             for (int t = 0; t < tris.Count; t += 3)
             {
-                Vector3 a = bumped[tris[t]], b = bumped[tris[t + 1]], c = bumped[tris[t + 2]];
-                Vector3 n = Vector3.Cross(b - a, c - a).normalized;
-                Vector3 outward = (a + b + c).normalized;
-                if (Vector3.Dot(n, outward) < 0f) n = -n;
-                Swatch s = n.y < -0.25f ? Swatch.RockDark : Swatch.RockLight;
-                mesh.Triangle(mesh.Add(a, n, s), mesh.Add(b, n, s), mesh.Add(c, n, s), n);
+                int a = start + tris[t], b = start + tris[t + 1], c = start + tris[t + 2];
+                mesh.Triangle(a, b, c, mesh.Vertices[a] + mesh.Vertices[b] + mesh.Vertices[c]);
             }
             return mesh;
         }
@@ -494,6 +547,172 @@ namespace EchoRun.Visuals
                 mesh.Triangle(mesh.Add(a, n, s), mesh.Add(b, n, s), mesh.Add(apex, n, s), n);
             }
             return mesh;
+        }
+
+        /// <summary>
+        /// Plank bridge with rope railings on posts, lying along +Z from z = 0 to <paramref name="length"/>,
+        /// walking surface at y = 0, <paramref name="width"/> wide (posts and ropes stand just outside it).
+        /// </summary>
+        public static MeshData RopeBridge(float length, float width, int seed)
+        {
+            var rng = new System.Random(seed);
+            var mesh = new MeshData();
+            const float plank = 0.42f, gap = 0.06f, thickness = 0.12f;
+            int planks = Mathf.Max(1, Mathf.FloorToInt((length + gap) / (plank + gap)));
+            float pitch = length / planks;
+            for (int i = 0; i < planks; i++)
+            {
+                float z = pitch * (i + 0.5f);
+                float w = width * Range(rng, 0.92f, 1f);
+                Box(mesh, new Vector3(Range(rng, -0.04f, 0.04f), -thickness * 0.5f, z), new Vector3(w, thickness, pitch - gap),
+                    rng.Next(4) == 0 ? Swatch.WoodDark : Swatch.WoodLight);
+            }
+            // Two beams under the planks.
+            foreach (float x in new[] { -width * 0.32f, width * 0.32f })
+                Box(mesh, new Vector3(x, -thickness - 0.07f, length * 0.5f), new Vector3(0.14f, 0.14f, length), Swatch.WoodDark);
+            // Posts every ~2.4 m on both sides, rope at hand height and half way, sagging between posts.
+            int spans = Mathf.Max(1, Mathf.RoundToInt(length / 2.4f));
+            float side = width * 0.5f + 0.08f;
+            foreach (float x in new[] { -side, side })
+            {
+                for (int i = 0; i <= spans; i++)
+                {
+                    float z = length * i / spans;
+                    Cylinder(mesh, new Vector3(x, -0.25f, z), new Vector3(x, 1.05f, z), 0.07f, 0.06f, 6, Swatch.WoodDark, Swatch.WoodLight, true, false);
+                }
+                foreach (float h in new[] { 0.95f, 0.5f })
+                {
+                    for (int i = 0; i < spans; i++)
+                    {
+                        float z0 = length * i / spans, z1 = length * (i + 1) / spans;
+                        const int pieces = 4;
+                        for (int k = 0; k < pieces; k++)
+                        {
+                            float t0 = (float)k / pieces, t1 = (float)(k + 1) / pieces;
+                            var a = new Vector3(x, h - Sag(t0), Mathf.Lerp(z0, z1, t0));
+                            var b = new Vector3(x, h - Sag(t1), Mathf.Lerp(z0, z1, t1));
+                            Cylinder(mesh, a, b, 0.03f, 0.03f, 4, Swatch.Rope, Swatch.Rope, false, false);
+                        }
+                    }
+                }
+            }
+            return mesh;
+        }
+
+        private static float Sag(float t) => 0.16f * 4f * t * (1f - t);
+
+        /// <summary>Flag pole with a yellow pennant, foot at the origin, about <paramref name="height"/> tall. The cloth points to +X.</summary>
+        public static MeshData Flag(float height)
+        {
+            var mesh = new MeshData();
+            Cylinder(mesh, Vector3.zero, new Vector3(0f, height, 0f), 0.07f, 0.05f, 7, Swatch.WoodDark, Swatch.WoodLight, false, false);
+            Blob(mesh, new Vector3(0f, height + 0.05f, 0f), new Vector3(0.1f, 0.1f, 0.1f), Swatch.Flag, 0);
+            // Cloth: two rows of a gently waving pennant, both sides.
+            const int columns = 4;
+            float topY = height - 0.12f, bottomY = height - 0.95f, length = 0.95f;
+            for (int sideIndex = 0; sideIndex < 2; sideIndex++)
+            {
+                var facing = new Vector3(0f, 0f, sideIndex == 0 ? -1f : 1f);
+                int[] upper = new int[columns + 1], lower = new int[columns + 1];
+                for (int c = 0; c <= columns; c++)
+                {
+                    float t = (float)c / columns;
+                    float x = 0.06f + t * length;
+                    float wave = 0.08f * Mathf.Sin(t * Mathf.PI * 1.6f);
+                    float mid = (topY + bottomY) * 0.5f;
+                    float half = (topY - bottomY) * 0.5f * (1f - t * 0.9f);
+                    upper[c] = mesh.Add(new Vector3(x, mid + half, wave), facing, Swatch.Flag);
+                    lower[c] = mesh.Add(new Vector3(x, mid - half, wave), facing, Swatch.Flag);
+                }
+                for (int c = 0; c < columns; c++) mesh.Quad(upper[c], upper[c + 1], lower[c + 1], lower[c]);
+            }
+            return mesh;
+        }
+
+        /// <summary>Wooden gate centred on the origin: vertical planks with two cross braces, inside the given box (braces stick out 0.05 m on each face).</summary>
+        public static MeshData PlankDoor(float width, float height, float depth, int seed)
+        {
+            var rng = new System.Random(seed);
+            var mesh = new MeshData();
+            int planks = Mathf.Max(1, Mathf.RoundToInt(width / 0.5f));
+            float pitch = width / planks;
+            for (int i = 0; i < planks; i++)
+            {
+                float x = -width * 0.5f + pitch * (i + 0.5f);
+                float h = height - Range(rng, 0f, 0.15f);
+                Box(mesh, new Vector3(x, (h - height) * 0.5f, 0f), new Vector3(pitch - 0.05f, h, depth * 0.8f), rng.Next(3) == 0 ? Swatch.WoodDark : Swatch.WoodLight);
+            }
+            foreach (float y in new[] { -height * 0.28f, height * 0.28f })
+                Box(mesh, new Vector3(0f, y, 0f), new Vector3(width - 0.1f, 0.35f, depth + 0.1f), Swatch.WoodDark);
+            return mesh;
+        }
+
+        /// <summary>Log lying along X, centred on the origin, resting on y = 0.</summary>
+        public static MeshData Log(float length, float radius)
+        {
+            var mesh = new MeshData();
+            Cylinder(mesh, new Vector3(-length * 0.5f, radius, 0f), new Vector3(length * 0.5f, radius, 0f), radius, radius, 9, Swatch.WoodLight, Swatch.Rope, true, true);
+            return mesh;
+        }
+
+        /// <summary>
+        /// Rocky underside of a floating island: a jagged cone from a <paramref name="radius"/> ring at y = 0 down to a
+        /// point <paramref name="depth"/> below, earth on top fading to rock.
+        /// </summary>
+        public static MeshData HangingRock(float radius, float depth, int seed)
+        {
+            var rng = new System.Random(seed);
+            var mesh = new MeshData();
+            const int sides = 9;
+            var ring = new Vector3[sides];
+            var middle = new Vector3[sides];
+            for (int i = 0; i < sides; i++)
+            {
+                float a = (i * 360f / sides + Range(rng, -10f, 10f)) * Mathf.Deg2Rad;
+                var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                ring[i] = dir * radius * Range(rng, 0.9f, 1f);
+                middle[i] = dir * radius * Range(rng, 0.45f, 0.65f) + Vector3.up * (-depth * Range(rng, 0.4f, 0.6f));
+            }
+            var tip = new Vector3(Range(rng, -0.2f, 0.2f) * radius, -depth, Range(rng, -0.2f, 0.2f) * radius);
+            for (int i = 0; i < sides; i++)
+            {
+                int j = (i + 1) % sides;
+                FlatTriangle(mesh, ring[i], ring[j], middle[j], Swatch.Earth2);
+                FlatTriangle(mesh, ring[i], middle[j], middle[i], Swatch.Earth1);
+                FlatTriangle(mesh, middle[i], middle[j], tip, i % 2 == 0 ? Swatch.RockLight : Swatch.RockDark);
+            }
+            return mesh;
+        }
+
+        /// <summary>Flat-shaded triangle facing away from the Y axis (for convex shapes around it).</summary>
+        private static void FlatTriangle(MeshData mesh, Vector3 a, Vector3 b, Vector3 c, Swatch swatch)
+        {
+            Vector3 n = Vector3.Cross(b - a, c - a).normalized;
+            Vector3 centre = (a + b + c) / 3f;
+            var outward = new Vector3(centre.x, 0f, centre.z);
+            if (Vector3.Dot(n, outward) < 0f) n = -n;
+            mesh.Triangle(mesh.Add(a, n, swatch), mesh.Add(b, n, swatch), mesh.Add(c, n, swatch), n);
+        }
+
+        /// <summary>Axis-aligned box with flat faces.</summary>
+        public static void Box(MeshData mesh, Vector3 center, Vector3 size, Swatch swatch)
+        {
+            Vector3 h = size * 0.5f;
+            Vector3[] normals = { Vector3.right, -Vector3.right, Vector3.up, -Vector3.up, Vector3.forward, -Vector3.forward };
+            foreach (Vector3 n in normals)
+            {
+                // Two axes across the face.
+                Vector3 u = Mathf.Abs(n.y) > 0.5f ? Vector3.right : Vector3.up;
+                Vector3 v = Vector3.Cross(n, u);
+                var corners = new int[4];
+                for (int k = 0; k < 4; k++)
+                {
+                    float su = k == 0 || k == 3 ? -1f : 1f, sv = k < 2 ? -1f : 1f;
+                    Vector3 p = n + u * su + v * sv; // in -1..1 box space
+                    corners[k] = mesh.Add(center + new Vector3(p.x * h.x, p.y * h.y, p.z * h.z), n, swatch);
+                }
+                mesh.Quad(corners[0], corners[1], corners[2], corners[3]);
+            }
         }
 
         // ------------------------------------------------------------------ primitives

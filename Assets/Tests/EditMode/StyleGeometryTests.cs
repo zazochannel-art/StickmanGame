@@ -30,6 +30,14 @@ namespace EchoRun.Tests
             yield return new TestCaseData(StyleGeometry.Palisade(8f, -5.5f, 5f, 4)).SetName("Palisade");
             yield return new TestCaseData(StyleGeometry.LogRaft(3f, 3f)).SetName("LogRaft");
             yield return new TestCaseData(StyleGeometry.Mountain(30f, 40f, 9)).SetName("Mountain");
+            yield return new TestCaseData(StyleGeometry.RopeBridge(14f, 2.4f, 3)).SetName("RopeBridge");
+            yield return new TestCaseData(StyleGeometry.Flag(2.6f)).SetName("Flag");
+            yield return new TestCaseData(StyleGeometry.Log(3f, 0.3f)).SetName("Log");
+            yield return new TestCaseData(StyleGeometry.PlankDoor(6f, 4f, 0.4f, 1)).SetName("PlankDoor");
+            yield return new TestCaseData(StyleGeometry.HangingRock(4f, 5f, 2)).SetName("HangingRock");
+            var box = new MeshData();
+            StyleGeometry.Box(box, new Vector3(1f, 2f, 3f), new Vector3(2f, 1f, 0.5f), Swatch.WoodLight);
+            yield return new TestCaseData(box).SetName("Box");
         }
 
         [TestCaseSource(nameof(AllMeshes))]
@@ -169,6 +177,35 @@ namespace EchoRun.Tests
                 Assert.That(v.y, Is.LessThanOrEqualTo(1e-4f), "The raft must not rise above the moving platform's top.");
                 Assert.That(Mathf.Abs(v.x), Is.LessThanOrEqualTo(1.5f + 1e-3f));
                 Assert.That(Mathf.Abs(v.z), Is.LessThanOrEqualTo(1.5f + 1e-3f));
+            }
+        }
+
+        [Test]
+        public void RopeBridge_PlanksAreTheWalkingSurface_AndStayWithinTheBridge()
+        {
+            MeshData bridge = StyleGeometry.RopeBridge(14f, 2.4f, 1);
+            Vector2 plankA = StylePalette.UV(Swatch.WoodLight), plankB = StylePalette.UV(Swatch.WoodDark);
+            for (int i = 0; i < bridge.VertexCount; i++)
+            {
+                Vector3 v = bridge.Vertices[i];
+                Assert.That(v.z, Is.InRange(-0.1f, 14.1f));
+                // Nothing but posts and ropes (outside the deck) rises above the walking surface.
+                if (Mathf.Abs(v.x) < 1.2f) Assert.That(v.y, Is.LessThanOrEqualTo(1e-4f));
+            }
+            // Stretching for the extending bridge keeps unit normals.
+            bridge.ScaleZ(1f / 14f);
+            foreach (Vector3 n in bridge.Normals) Assert.That(n.magnitude, Is.EqualTo(1f).Within(1e-3f));
+        }
+
+        [Test]
+        public void PlankDoor_FillsTheDoorLeafWithoutGrowingPastIt()
+        {
+            MeshData door = StyleGeometry.PlankDoor(6f, 4f, 0.4f, 2);
+            foreach (Vector3 v in door.Vertices)
+            {
+                Assert.That(Mathf.Abs(v.x), Is.LessThanOrEqualTo(3f + 1e-4f));
+                Assert.That(Mathf.Abs(v.y), Is.LessThanOrEqualTo(2f + 1e-4f));
+                Assert.That(Mathf.Abs(v.z), Is.LessThanOrEqualTo(0.25f + 1e-4f));
             }
         }
 
